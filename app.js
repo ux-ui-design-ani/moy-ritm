@@ -26,8 +26,9 @@ const weekdays={1:'Ягодицы и ноги',3:'Руки и спина',5:'Я�
 const weeklyName=k=>weekdays[new Date(k+'T12:00:00').getDay()]||'';
 let date=today(), wallDay=date, followToday=true, monthDate=date.slice(0,7), meal='breakfast', editFood=null, editSub=null, timer, selectedPlant='care', bloom='', bloomTimer;
 function day(){return state.days[date]??={entries:[],water:0,taken:[],meals:{}}}
-const stockFoods=[...FoodCatalog.foods,...foods].map(([id,name,macros,fdc,category,label,url])=>({id,name,macros,fdc,category:category||'Базовые продукты',url}));
-const allFoods=()=>stockFoods.concat(state.foods);
+const hiddenLegacy=new Set(['ch_r','ch_c','rice_r','rice_c','egg','banana','apple','quinoa-c','quinoa-r','shrimp-r','salmon-s','cheese-cr']);
+const stockFoods=[...FoodCatalog.foods,...foods.filter(x=>!hiddenLegacy.has(x[0]))].map(([id,name,macros,fdc,category,label,url])=>({id,name,macros,fdc,category:category||'Базовые продукты',url}));
+const allFoods=()=>state.foods.map(({id,name,macros,lastGrams})=>({id,name,macros,lastGrams,category:'Мои продукты'})).concat(stockFoods);
 const href=(page)=>'#'+page;
 const tab=()=>Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'today';
 function flash(t){const q=$('#toast');q.textContent=t;q.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>q.classList.remove('show'),3100)}
@@ -184,6 +185,19 @@ function recipePicker(){
 
 let kitchenDraft={text:'',name:'',rows:[]}, kitchenSaved=false;
 const kitchenManual='__manual__';
+function rememberProduct(name,macros,grams){
+ const key=Kitchen.norm(name.trim());
+ const old=state.foods.find(x=>Kitchen.norm(x.name.trim())===key);
+ if(old)Object.assign(old,{name,macros:[...macros],lastGrams:grams});
+ else state.foods.unshift({id:uid(),name,macros:[...macros],lastGrams:grams});
+}
+function manualPreview(fm){
+ const box=$('#manual-portion');
+ if(!box||!fm)return;
+ const read=(name,max,min=0)=>{const s=String(fm.elements[name]?.value??'').trim(), n=num(s);return s&&Number.isFinite(n)&&n>=min&&n<=max?n:null};
+ const g=read('grams',20000,.01), m=[0,1,2,3].map(i=>read('m'+i,i?100:1000));
+ box.textContent=g!==null&&m.every(x=>x!==null)?f(g)+' г → '+macroText(portion(m,g)):'Введи вес и все четыре значения на 100 г.';
+}
 function kitchenRead(x){
  const weight=String(x.grams).trim(), grams=num(weight), found=allFoods().find(v=>v.id===x.selected);
  if(!weight||!Number.isFinite(grams)||grams<.01||grams>20000)return null;
@@ -208,13 +222,13 @@ function kitchenCard(x,i){
  const option=y=>'<option value="'+esc(y.id)+'"'+(y.id===x.selected?' selected':'')+'>'+esc(y.name)+'</option>';
  const source=catalog.find(y=>y.id===x.selected);
  return '<article class="ing-card'+(checked?' filled':'')+'" data-ing="'+i+'"><div class="ing-title"><span class="ing-icon" aria-hidden="true">'+x.icon+'</span><h3>'+esc(x.name)+'</h3><span data-ready title="Ингредиент посчитан">'+(checked?'✓':'')+'</span><button class="ghost ing-remove" aria-label="Убрать: '+esc(x.name)+'" type="button" data-action="kitRemove" data-val="'+i+'">×</button></div>'+
- '<label class="field">Какой именно?<select data-kit="selected" aria-label="Вариант: '+esc(x.name)+'"><option value="">Выбери вариант</option>'+
+ (x.manualOnly?'':'<label class="field">Какой именно?<select data-kit="selected" aria-label="Вариант: '+esc(x.name)+'"><option value="">Выбери вариант</option>'+
  (options.length?'<optgroup label="Подходит по описанию">'+options.map(option).join('')+'</optgroup>':'')+
- '<option value="'+kitchenManual+'"'+(x.selected===kitchenManual?' selected':'')+'>Ввести по этикетке на 100 г</option><optgroup label="Остальной справочник">'+extra.map(option).join('')+'</optgroup></select></label>'+
- (x.selected===kitchenManual?'<div class="ing-label"><label class="field">Название<input value="'+esc(x.label)+'" maxlength="120" data-kit="label"></label><div class="fields four">'+['Ккал','Б, г','Ж, г','У, г'].map((l,n)=>'<label class="field">'+l+'<input inputmode="decimal" value="'+esc(x.macros[n])+'" placeholder="0" data-kit="m'+n+'"></label>').join('')+'</div><small>Значения на 100 г, не на порцию.</small></div>':'')+
+ '<option value="'+kitchenManual+'"'+(x.selected===kitchenManual?' selected':'')+'>Ввести по этикетке на 100 г</option><optgroup label="Остальной справочник">'+extra.map(option).join('')+'</optgroup></select></label>')+
+ (x.selected===kitchenManual?'<div class="ing-label"><label class="field">Название<input value="'+esc(x.label)+'" maxlength="120" data-kit="label"></label><div class="fields four">'+['Ккал','Б, г','Ж, г','У, г'].map((l,n)=>'<label class="field">'+l+'<input inputmode="decimal" value="'+esc(x.macros[n])+'" placeholder="0" data-kit="m'+n+'"></label>').join('')+'</div><small>Значения на 100 г, не на порцию.</small><label class="muted row"><input class="manual-check" type="checkbox" data-kit="remember"'+(x.remember?' checked':'')+'> Сохранить в моих продуктах</label></div>':'')+
  '<div class="ing-portion"><label class="field">Вес, г<input data-kit="grams" aria-label="Вес: '+esc(x.name)+'" inputmode="decimal" maxlength="9" value="'+esc(x.grams)+'" placeholder="г"></label><div class="ing-bumps"><button type="button" class="soft" data-action="kitBump" data-val="'+i+':10" aria-label="Добавить 10 граммов: '+esc(x.name)+'">+10</button><button type="button" class="soft" data-action="kitBump" data-val="'+i+':25" aria-label="Добавить 25 граммов: '+esc(x.name)+'">+25</button></div></div>'+
  (x.hint?'<small class="portion-hint">Уточни вес: '+esc(x.hint)+'</small>':'')+
- (source?.name.includes('аналог')?'<small class="portion-hint">Справочная оценка. Добавленное масло вноси отдельно, если его нет в названии.</small>':'')+
+ (source&&/аналог|оценка|ориентир/.test(source.name)?'<small class="portion-hint">Справочная оценка. Добавленное масло вноси отдельно, если его нет в названии.</small>':'')+
  '<div class="ing-note"><span data-part-macros>'+(checked?macroText(portion(checked.macros,checked.grams)):'')+'</span>'+sourceLink(source)+'</div></article>';
 }
 function kitchenHTML(){
@@ -252,7 +266,7 @@ function kitchenPreview(){
 function kitchenAction(a,v,d){
  if(a==='kitAdd'){
   if(kitchenDraft.rows.length>=24){flash('До 24 ингредиентов за раз.');return;}
-  kitchenDraft.rows.push(draftRow({name:'Новый ингредиент',icon:'✦',ids:[],selected:kitchenManual,grams:''}));
+  kitchenDraft.rows.push(draftRow({name:'Новый ингредиент',icon:'✦',ids:[],selected:kitchenManual,grams:'',manualOnly:true}));
   kitchenDraft.rows.at(-1).label='';kitchenSaved=false;replaceKitchen();$('[data-ing="'+(kitchenDraft.rows.length-1)+'"] [data-kit="label"]')?.focus();return;
  }
  if(a==='kitRemove'){kitchenDraft.rows.splice(+v,1);replaceKitchen();return;}
@@ -264,6 +278,7 @@ function kitchenAction(a,v,d){
  if(a==='kitSave'){
   const entries=kitchenDraft.rows.map(kitchenRead);
   if(!entries.length||entries.some(x=>!x))return;
+  kitchenDraft.rows.forEach((row,i)=>{if(row.selected===kitchenManual&&row.remember){const x=entries[i];rememberProduct(x.name,x.macros,x.grams);}});
   const name=shortRecipe(kitchenDraft.name,entries), recipe=storeRecipe(name,entries);
   // Keep the new portions in the diary even when the recipe already existed.
   addDishTo(d,{...recipe,entries});
@@ -276,13 +291,12 @@ function showFood(){
  const d=day(), per=d.entries.filter(x=>x.meal===meal), source=editFood&&d.entries.find(x=>x.id===editFood);
  const nums=['Ккал','Белки, г','Жиры, г','Углеводы, г'].map((l,i)=>input(l,'m'+i,'inputmode="decimal" type="text" placeholder="0" value="'+esc(source?.macros[i]??'')+'" required')).join('');
  const earlier=Object.keys(state.days).filter(x=>x<date&&state.days[x].entries?.some(y=>y.meal===meal)).sort().at(-1);
- const options=allFoods().map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
  return dailyTargets()+'<div class="tabs kitchen-tabs">'+Object.entries(meals).map(([k,n])=>button(n,'meal',k,meal===k?'':'soft')).join('')+'</div>'+kitchenHTML()+catalogPanel()+
  '<section class="card section meal-log"><div class="between"><h2>'+meals[meal]+'</h2>'+button(d.meals[meal]?'✓ Приём отмечен':'Отметить приём','mealCheck','',d.meals[meal]?'done':'soft')+'</div><div class="muted meal-sum">'+macroText(total(per))+'</div>'+
  (removeFood?.date===date&&removeFood?.meal===meal?'<div class="undo-line"><span>Запись убрана</span>'+button('Отменить','foodUndo','','soft')+'</div>':'')+(diaryRows(per)||empty('Записей пока нет.'))+
  (earlier?'<div class="meal-repeat">'+button('Повторить за '+dateStr(earlier),'mealRepeat',earlier,'ghost')+'</div>':'')+'</section>'+
   '<details class="card section" id="manual-food"'+(source?' open':'')+'><summary>'+(source?'Изменить продукт':'Добавить продукт вручную')+'</summary><p class="muted">КБЖУ с этикетки на 100 г.</p>'+
- form('food','<label class="field">Из справочника<select id="pickFood"><option value="">Вручную / с этикетки</option>'+options+'</select></label><div class="fields">'+input('Название','name','value="'+esc(source?.name??'')+'" required maxlength="120" placeholder="Например, творог 5%"')+input('Вес порции, г','grams','inputmode="decimal" value="'+esc(source?.grams??'')+'" required placeholder="150"')+'</div><div class="fields four">'+nums+'</div><div id="foodSource" class="muted">'+(source?.source?'Источник: '+esc(source.source):'')+'</div><label class="muted row"><input style="width:auto;min-height:auto" type="checkbox" name="remember"> Сохранить в «моих продуктах»</label>',source?'Сохранить изменения':'Добавить продукт')+(source?button('Отмена','foodCancel','','ghost'):'')+'</details>';
+ form('food','<div class="fields">'+input('Название','name','value="'+esc(source?.name??'')+'" required maxlength="120" placeholder="Например, творог 5%"')+input('Вес порции, г','grams','inputmode="decimal" value="'+esc(source?.grams??'')+'" required placeholder="150"')+'</div><div class="fields four">'+nums+'</div><div id="manual-portion" class="manual-portion" role="status">'+(source?esc(f(source.grams)+' г → '+macroText(portion(source.macros,source.grams))):'Введи вес и все четыре значения на 100 г.')+'</div><label class="muted row"><input class="manual-check" type="checkbox" name="remember"> Сохранить в моих продуктах</label>',source?'Сохранить изменения':'Добавить продукт')+(source?button('Отмена','foodCancel','','ghost'):'')+'</details>';
 }
 function showTraining(){
  const items=[...state.training].sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||''));
@@ -357,18 +371,18 @@ document.addEventListener('submit',e=>{
   if(action==='kitchenParse'){const value=String(fd.get('kitchenText')||'').trim();if(value)parseKitchen(value.slice(0,320));return;}
   if(action==='food'){
    const name=txt(fd,'name'), grams=safeNum(fd,'grams',20000,.01), macros=[0,1,2,3].map((x)=>safeNum(fd,'m'+x,x===0?1000:100));
-   const opt=$('#pickFood').value, found=allFoods().find(x=>x.id===opt), original=d.entries.find(x=>x.id===editFood);
-   const fromStd=found?.name===name&&found.macros.every((x,i)=>x===macros[i]);
-   const source=fromStd?(found.fdc?'USDA FoodData Central':found.url?'Карточка товара / сверь этикетку':'Мои продукты'):(original?.name===name&&original.macros.every((x,i)=>x===macros[i])?original.source:'Ручной ввод / этикетка');
-   const item={...(original||{}),id:editFood||uid(),name,grams,macros,meal,source,catalogId:fromStd?found.id:(original?.name===name&&original.macros.every((x,i)=>x===macros[i])?original.catalogId:undefined)};
+   const original=d.entries.find(x=>x.id===editFood);
+   const unchanged=original?.name===name&&original.macros.every((x,i)=>x===macros[i]);
+   const source=unchanged?original.source:'Ручной ввод / этикетка';
+   const item={...(original||{}),id:editFood||uid(),name,grams,macros,meal,source,catalogId:unchanged?original.catalogId:undefined};
    d.entries=editFood?d.entries.map(x=>x.id===editFood?item:x):[...d.entries,item];
-   if(fd.has('remember')){const same=state.foods.find(x=>x.name===name);if(same)same.macros=macros;else state.foods.push({id:uid(),name,macros})}editFood=null;
+   if(fd.has('remember'))rememberProduct(name,macros,grams);editFood=null;
   } else if(action==='targets'){state.settings.macroTargets=[0,1,2,3].map(i=>safeNum(fd,'t'+i,i===0?10000:1000,1));
   } else if(action==='bulk'){
    const lines=String(fd.get('lines')).split('\n').map(s=>s.trim()).filter(Boolean);if(lines.length>30)throw Error('До 30 строк за раз.');
    const norm=x=>x.toLowerCase().replaceAll('ё','е').trim();
-   const aliases={'курица сырая':'ch_r','курица готовая':'ch_c','грудка сырая':'ch_r','грудка запеченная':'ch_c','рис сухой':'rice_r','рис вареный':'rice_c','яйцо':'egg','банан':'banana','яблоко':'apple','оливковое масло':'oil'};
-   const prepared=lines.map(line=>{const x=parseLine(line);if(!x||!(x.grams>0&&x.grams<=20000))throw Error('Не прочитала строку: '+line.slice(0,100));const n=norm(x.name);const found=allFoods().find(v=>norm(v.name)===n||v.id===aliases[n]);if(!found)throw Error('Уточни продукт «'+x.name.slice(0,80)+'»: выбери сырой/готовый или введи этикетку. Список пока не сохранён.');return {id:uid(),name:found.name,grams:x.grams,macros:found.macros,meal,source:found.fdc?'USDA FoodData Central':found.url?'Карточка товара / сверь этикетку':'Мои продукты',catalogId:found.id}});
+   const aliases={'курица готовая':'cat09-1','грудка запеченная':'cat09-1','рис вареный':'cat20-0','яйцо':'cat14-1','банан':'cat43-0','яблоко':'cat45-0','оливковое масло':'oil'};
+   const prepared=lines.map(line=>{const x=parseLine(line);if(!x||!(x.grams>0&&x.grams<=20000))throw Error('Не прочитала строку: '+line.slice(0,100));const n=norm(x.name);const parsed=Kitchen.parse(x.name,state.foods);const pick=parsed.parts.length===1?parsed.parts[0].selected:'';const found=allFoods().find(v=>norm(v.name)===n||v.id===(pick||aliases[n]));if(!found)throw Error('Уточни продукт «'+x.name.slice(0,80)+'»: уточни способ готовки или введи КБЖУ по этикетке. Список пока не сохранён.');return {id:uid(),name:found.name,grams:x.grams,macros:found.macros,meal,source:found.fdc?'USDA FoodData Central':found.url?'Карточка товара / сверь этикетку':'Мои продукты',catalogId:found.id}});
    d.entries.push(...prepared);
   } else if(action==='water'){const v=safeNum(fd,'volume',5000,1);d.water+=v;(d.waterLog??=[]).push(v)}
   else if(action==='vitamin'){const n=txt(fd,'name');if(state.vitamins.some(x=>x.name.toLowerCase()===n.toLowerCase()))throw Error('Этот витамин уже в списке.');state.vitamins.push({id:uid(),name:n,note:String(fd.get('note')??'').trim().slice(0,80)})}
@@ -398,7 +412,7 @@ document.addEventListener('click',e=>{
  if(a==='calMonth'){const m=new Date(monthDate+'-01T12:00:00');m.setMonth(m.getMonth()+Number(v));monthDate=dateKey(m).slice(0,7);render();return;}
  if(a==='calDate'&&goodDate(v)){setDay(v);$('#cal-details')?.focus({preventScroll:true});return;}
  if(a==='backToday'){setDay(today());return;}
- if(a==='catalogUse'){const x=allFoods().find(y=>y.id===v);if(!x||kitchenDraft.rows.length>=24)return;kitchenDraft.rows.push(draftRow({name:x.name,icon:'✦',ids:[x.id],selected:x.id,grams:''}));if(kitchenDraft.rows.length===1)kitchenDraft.name=x.name;kitchenSaved=false;replaceKitchen();$('#kitchen')?.scrollIntoView({block:'start'});$('[data-ing="'+(kitchenDraft.rows.length-1)+'"] [data-kit="grams"]')?.focus({preventScroll:true});return;}
+ if(a==='catalogUse'){const x=allFoods().find(y=>y.id===v);if(!x||kitchenDraft.rows.length>=24)return;kitchenDraft.rows.push(draftRow({name:x.name,icon:'✦',ids:[x.id],selected:x.id,grams:Number.isFinite(x.lastGrams)&&x.lastGrams>0?String(x.lastGrams):''}));if(kitchenDraft.rows.length===1)kitchenDraft.name=x.name;kitchenSaved=false;replaceKitchen();$('#kitchen')?.scrollIntoView({block:'start'});$('[data-ing="'+(kitchenDraft.rows.length-1)+'"] [data-kit="grams"]')?.focus({preventScroll:true});return;}
  if(a.startsWith('kit')){kitchenAction(a,v,d);return;}
  if(a==='meal'||a==='mealLink'){kitchenSaved=false;dishPicker=false;openedDish='';renameDish='';meal=v;editFood=null;if(tab()!=='food')location.hash='food';else render();return}
  if(a==='goalMode'){goalView=v;editingPlan='';render();return;}
@@ -477,12 +491,13 @@ function validBackup(o){
 }
 document.addEventListener('input',e=>{
  const t=e.target, card=t.closest('[data-ing]');
+ if(t.closest('[data-form="food"]'))manualPreview(t.closest('form'));
  if(t.id==='catalog-search'){catQuery=t.value;$('#catalog-results').innerHTML=catalogResults();}
  else if(t.id==='kitchen-text')kitchenDraft.text=t.value;
  else if(t.id==='dish-query'){dishQuery=t.value;renameDish='';$('#recipe-list').innerHTML=recipeList();}
  else if(card&&t.dataset.kit&&t.tagName!=='SELECT'){
   const x=kitchenDraft.rows[+card.dataset.ing], k=t.dataset.kit;
-  if(/^m[0-3]$/.test(k))x.macros[+k[1]]=t.value;else x[k]=t.value;
+  if(/^m[0-3]$/.test(k))x.macros[+k[1]]=t.value;else if(k==='remember')x.remember=t.checked;else x[k]=t.value;
   kitchenPreview();
  }
 });
@@ -495,7 +510,6 @@ document.addEventListener('change',async e=>{
  }
  else if(t.id==='globalDate'&&goodDate(t.value)){setDay(t.value)}
  else if(t.id==='catalog-category'){catGroup=t.value;$('#catalog-results').innerHTML=catalogResults();}
- else if(t.id==='pickFood'){const f=allFoods().find(x=>x.id===t.value);if(!f)return;const form=t.closest('form');form.elements.name.value=f.name;f.macros.forEach((v,i)=>form.elements['m'+i].value=v);$('#foodSource').innerHTML=(f.fdc||f.url)?'Источник: '+sourceLink(f):'Источник: мои продукты';}
  else if(t.dataset.due){if(!t.value||goodDate(t.value)){const x=taskAt(t.dataset.due);x.due=t.value;x.autoDue=false;save('Дедлайн сохранён.')}}
  else if(t.id==='preset'&&t.files[0]){try{if(t.files[0].size>10000)throw Error();const o=JSON.parse(await t.files[0].text());if(o?.type!=='moy-ritm-habits'||!Array.isArray(o.vitamins)||!o.vitamins.every(x=>typeof x.name==='string'&&x.name.length&&x.name.length<=80&&typeof x.note==='string'&&x.note.length<=80))throw Error();let n=0;for(const x of o.vitamins){if(!state.vitamins.some(y=>y.name.trim().toLowerCase()===x.name.trim().toLowerCase())){state.vitamins.push({id:uid(),name:x.name,note:x.note});n++}}save(n?'Личный список добавлен.':'Этот список уже добавлен.');}catch{t.value='';flash('Не удалось открыть личный список.');}}
  else if(t.id==='import'&&t.files[0]){try{if(t.files[0].size>5e6)throw Error();const o=JSON.parse(await t.files[0].text());if(!validBackup(o))throw Error();if(confirm('Загрузка заменит записи в этом браузере. Продолжить?')){state=o.state;state.dishes??=[];state.settings??={};state.settings.basics2026=true;previousLevels=gardenStats(state,today()).levels;save('Копия загружена.');}else t.value='';}catch{flash('Не удалось прочитать копию «Мой ритм».');t.value='';}}
@@ -526,12 +540,12 @@ function nextWorkoutCard(){
 }
 let catGroup='',catQuery='';
 function catalogResults(){
- const groups=allFoods().filter(x=>(!catGroup||x.category===catGroup)&&Kitchen.norm(x.name).includes(Kitchen.norm(catQuery.trim())));
- if(!groups.length)return empty('Ничего не нашлось. Можно ввести КБЖУ по этикетке.');
- return groups.slice(0,20).map(x=>'<article class="neat-row"><div class="neat-info"><b>'+esc(x.name)+'</b><div class="neat-small">'+esc(macroText(x.macros))+' / 100 г '+sourceLink(x)+'</div></div>'+button('+','catalogUse',x.id,'soft')+'</article>').join('')+(groups.length>20?'<p class="muted">Показано 20 из '+groups.length+'. Уточни поиск или выбери категорию.</p>':'');
+ const groups=allFoods().filter(x=>(!catGroup||x.category===catGroup)&&Kitchen.norm(catQuery.trim()).split(/\s+/).every(word=>Kitchen.norm(x.name).includes(word)));
+ if(!groups.length)return empty(catGroup==='Мои продукты'?'Личный список пока пуст. Отметь «Сохранить в моих продуктах» при ручном вводе.':'Ничего не нашлось. Можно ввести КБЖУ по этикетке.');
+ return groups.slice(0,20).map(x=>'<article class="neat-row"><div class="neat-info"><b>'+esc(x.name)+'</b><div class="neat-small">'+esc(macroText(x.macros))+' / 100 г '+sourceLink(x)+'</div></div>'+'<button class="soft" type="button" data-action="catalogUse" data-val="'+esc(x.id)+'" aria-label="Добавить: '+esc(x.name)+'">+</button>'+'</article>').join('')+(groups.length>20?'<p class="muted">Показано 20 из '+groups.length+'. Уточни поиск или выбери категорию.</p>':'');
 }
 function catalogPanel(){
- const cats=[...new Set(stockFoods.map(x=>x.category))];
+ const cats=['Мои продукты',...new Set(stockFoods.map(x=>x.category))];
  return '<details class="card section food-catalog"'+(catGroup||catQuery?' open':'')+'><summary>Справочник продуктов · '+stockFoods.length+'</summary><div class="fields spaced"><label class="field">Найти продукт<input id="catalog-search" type="search" value="'+esc(catQuery)+'" placeholder="Например, палтус"></label><label class="field">Категория<select id="catalog-category"><option value="">Все категории</option>'+cats.map(x=>'<option'+(x===catGroup?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label></div><div id="catalog-results">'+catalogResults()+'</div></details>';
 }
 const nutMap={fiber:['Клетчатка','г',28],ca:['Кальций','мг',1300],fe:['Железо','мг',18],mg:['Магний','мг',420],k:['Калий','мг',4700],se:['Селен','мкг',55],a:['Витамин A','мкг',900],e:['Витамин E','мг',15],d:['Витамин D','мкг',20],c:['Витамин C','мг',90],b6:['Витамин B₆','мг',1.7],b12:['Витамин B₁₂','мкг',2.4],vk:['Витамин K','мкг',120],folate:['Фолат B₉','мкг',400],leu:['Лейцин','г',null],lys:['Лизин','г',null],omega:['Омега‑3 EPA + DHA','г',null]};

@@ -16,7 +16,7 @@ const rx=[
  ['Хлеб','🍞','(?:бел[а-я]*|цельнозернов[а-я]*|тостов[а-я]*)\\s+хлеб[а-я]*|хлеб[а-я]*|тост[а-я]*',['bread-w','bread-wh'],[/бел/,/цельнозерн/]],
  ['Красная рыба','🐟','(?:(?:красн|копчен|подкоп[а-я]*)[а-я]*\\s+){1,3}рыб[а-я]*|(?:(?:копчен|подкоп)[а-я]*\\s+)?(?:лосос[а-я]*|семг[а-я]*|форел[а-я]*)',['salmon-s']],
  ['Киноа','🌾','(?:(?:варен|готов|сух|сыр)[а-я]*\\s+)?киноа',['quinoa-c','quinoa-r'],[/варен|готов/,/сух|сыр/]],
- ['Креветки','🦐','(?:(?:варен|готов|сыр)[а-я]*\\s+)?кревет[а-я]*',['shrimp-c','shrimp-r'],[/варен|готов/,/сыр/]],
+ ['Креветки','🦐','(?:(?:варен|готов|сыр)[а-я]*\\s+)?кревет[а-я]*',['shrimp-c'],[/^(?!.*сыр)/]],
  ['Кукуруза','🌽','(?:(?:консервир|варен)[а-я]*\\s+)?кукуруз[а-я]*',['corn-t','corn-c'],[/консерв/,/варен/]],
  ['Огурец','🥒','(?:свеж[а-я]*\\s+)?огур(?:ец|[а-я]+)',['cucumber'],[/^(?!.*(?:солен|марин))/]],
  ['Листовой салат','🥬','(?:(?:листов|зелен)[а-я]*\\s+)?салат[а-я]*(?:\\s+айсберг)?|айсберг[а-я]*',['lettuce','iceberg'],[/лист|зелен/,/айсберг/]],
@@ -37,12 +37,17 @@ function parse(text,personal=[]){
  const raw=String(text).trim().slice(0,320), n=norm(raw), explicit=raw.match(/^([^:;\n]{1,65}):\s*(?=[\p{L}])/u), heading=n.match(/^(бутерброд[а-я]*|сэндвич[а-я]*|боул[а-я]*|салат[а-я]*|ролл[а-я]*|шаурм[а-я]*|смузи)\s*(?:[:—-]\s*|с[о]?\s+|$)/u), begin=explicit?.[0].length??heading?.[0].length??0;
  const known=personal.filter(x=>x.name.trim().length>1).map(x=>[x.name,'✦',norm(x.name.trim()).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),[x.id]]);
  const hits=[];
- const prepPattern=String.raw`слабосол[а-я]*|малосол[а-я]*|подкопч[а-я]*|копчен[а-я]*|жарен[а-я]*|обжар[а-я]*|запечен[а-я]*|печен[а-я]*|варен[а-я]*|отвар[а-я]*|тушен[а-я]*|сыр[а-я]*|сух[а-я]*|готов[а-я]*|свеж[а-я]*|заморожен[а-я]*|морожен[а-я]*|в\s+аэрогрил[а-я]*|на\s+сковород[а-я]*|на\s+гриле|вкрутую|в\s+масле|в\s+собственном\s+соку|бур[а-я]*|бел[а-я]*|красн[а-я]*|черн[а-я]*`;
+ const prepPattern=String.raw`слабосол[а-я]*|малосол[а-я]*|подкопч[а-я]*|копчен[а-я]*|жарен[а-я]*|обжар[а-я]*|запечен[а-я]*|печен[а-я]*|варен[а-я]*|отвар[а-я]*|тушен[а-я]*|сыр[а-я]*|сух[а-я]*|готов[а-я]*|свеж[а-я]*|заморожен[а-я]*|морожен[а-я]*|в\s+аэрогрил[а-я]*|на\s+сковород[а-я]*|на\s+гриле|вкрутую|омлет|пашот|скрембл|в\s+масле|в\s+собственном\s+соку|бур[а-я]*|бел[а-я]*|красн[а-я]*|черн[а-я]*`;
  const friendly=(raw,ids,name)=>{
   const choices=ids.map(id=>catalog.foods.find(x=>x[0]===id));
   if(name==='Ягодная смесь Мираторг'&&!/мираторг|(?:^|\s)[vв]итамин/.test(raw))return '';
+  if(/(?:^|\s)(?:сыр[а-я]*|сух[а-я]*)(?:\s|$)/.test(raw)&&choices.some(x=>['Рыба','Мясо и птица','Яйца','Гарниры'].includes(x[4])))return '';
+  const fat=raw.match(/(?:^|\s)(\d{1,2})\s*%/);
+  const filtered=fat?choices.filter(x=>x[5].startsWith(fat[1]+'%')):[];
+  const options=filtered.length?filtered:choices;
   const variants=[
-   [/аэрогрил/,/аэрогрил/],[/сковород/,/сковород/],[/слабосол|малосол/,/слабосол/],
+   [/омлет/,/^омлет/],[/пашот/,/пашот/],[/скрембл/,/скрембл/],
+   [/аэрогрил/,/аэрогрил/],[/сковород/,/сковород|жарен/],[/слабосол|малосол/,/слабосол/],
    [/подкопч|копчен/,/подкопч/],[/пюре/,/пюре/],[/жарен|обжар/,/жарен|сковород/],
    [/запеч|печен/,/запеч/],[/на\s+гриле/,/^гриль/],[/тушен/,/тушен/],[/в\s+масле/,/^в масле/],
    [/собственном\s+соку/,/собственном соку/],[/заморожен|морожен/,/заморожен/],
@@ -50,11 +55,11 @@ function parse(text,personal=[]){
    [/бур/,/бур/],[/красн/,/красн/],[/черн/,/черн/]
   ];
   for(const [a,b] of variants)if(a.test(raw)){
-   const hit=choices.find(x=>b.test(norm(x[5]))); if(hit)return hit[0];
+   const hit=options.find(x=>b.test(norm(x[5]))); if(hit)return hit[0];
    if(choices.length>1)return '';
   }
   if(name==='Ягодная смесь Мираторг'&&/мираторг|[vв]итамин/.test(raw))return ids[0];
-  return ids.length===1?ids[0]:'';
+  return options.length===1?options[0][0]:'';
  };
  for(const [name,pattern,ids] of catalog.groups){
   const re=new RegExp(String.raw`(?<![а-яa-z0-9])(?:(?:${prepPattern})\s+)?(?:${pattern})(?![а-яa-z0-9])`,'giu');
@@ -62,12 +67,14 @@ function parse(text,personal=[]){
    const start=m.index;
    if(start<begin||/без\s+(?:[а-я]+\s+){0,2}$/u.test(n.slice(Math.max(begin,start-30),start)))continue;
    let end=start+m[0].length;
+   const fat=/(?:фарш)/.test(name.toLowerCase())?n.slice(end).match(/^\s+\d{1,2}\s*%/u):null;
+   if(fat)end+=fat[0].length;
    const prep=n.slice(end).match(new RegExp(String.raw`^(?:\s+(?:${prepPattern})(?![а-я])){1,2}`,'u'));
    if(prep)end+=prep[0].length;
    const grams=n.slice(end).match(measure), unit=grams?null:raw.slice(end).match(units);
    if(grams||unit)end+=(grams||unit)[0].length;
-   let icon=({Рыба:'🐟','Мясо и яйца':'🍗',Гарниры:'🥔',Молочные:'🥛','Ягоды и фрукты':'🍓','Овощи и зелень':'🥬'})[catalog.foods.find(x=>x[0]===ids[0])?.[4]]||'✦';
-   hits.push({start,end,name:name==='Ягодная смесь Мираторг'&&!/мираторг|[vв]итамин/.test(m[0])?'Ягодная смесь':name,icon,ids,selected:friendly(m[0]+(prep?.[0]||''),ids,name),grams:grams?.[1]||'',hint:unit?.[1]||'',matched:raw.slice(start,end),priority:1});
+   let icon=({Рыба:'🐟','Мясо и птица':'🍗','Яйца':'🥚',Гарниры:'🥔',Молочные:'🥛','Ягоды и фрукты':'🍓','Овощи и зелень':'🥬'})[catalog.foods.find(x=>x[0]===ids[0])?.[4]]||'✦';
+   hits.push({start,end,name:name==='Ягодная смесь Мираторг'&&!/мираторг|[vв]итамин/.test(m[0])?'Ягодная смесь':name,icon,ids,selected:friendly(m[0]+(fat?.[0]||'')+(prep?.[0]||''),ids,name),grams:grams?.[1]||'',hint:unit?.[1]||'',matched:raw.slice(start,end),priority:1,matchLength:m[0].length});
   }
  }
  for(const [name,icon,pattern,ids,picks] of [...known,...rx.filter(x=>!['Красная рыба','Киноа','Сливочный сыр','Курица','Рис','Яйцо','Банан','Яблоко'].includes(x[0]))]){
@@ -81,7 +88,7 @@ function parse(text,personal=[]){
    hits.push({start,end,name,icon,ids,selected:ids[chosen]||'',grams:grams?.[1]||'',hint:unit?.[1]||'',matched:raw.slice(start,end)});
   }
  }
- hits.sort((a,b)=>a.start-b.start||b.end-a.end||(b.priority||0)-(a.priority||0));
+ hits.sort((a,b)=>a.start-b.start||b.end-a.end||(b.priority||0)-(a.priority||0)||(b.matchLength||0)-(a.matchLength||0));
  const parts=[];
  function remainder(a,b){
   for(const segment of raw.slice(a,b).split(/(?<!\d),(?!\d)|[,.;](?=\s|$)|[;\n]+|\s*\+\s*|\s+и\s+/iu)){
