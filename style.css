@@ -66,7 +66,7 @@ aside,nav{min-width:0;max-width:100%}.compact-hero.hero:not(.big){min-height:0;p
 .week.gym-week{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .gym-week .gym-tile{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:8px;padding:13px;border:1px solid #e8d2e1;border-radius:15px;background:#faedf4;color:var(--ink);box-shadow:none;text-align:left}
 .gym-week .gym-tile.complete{background:#e7f3e7;border-color:#cce1ce}
-.gym-tile-copy{display:grid;justify-items:start;min-width:0;gap:5px}
+.gym-tile-copy{display:grid;justify-items:start;min-width:0;gap:5px;text-align:left}
 .gym-tile-copy strong{font-size:clamp(15px,3.8vw,19px);line-height:1.2;overflow-wrap:anywhere}
 .gym-tile-copy .muted{font-size:14px}
 .gym-tile-copy .pill{font-size:12px}
