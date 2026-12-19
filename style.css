@@ -91,3 +91,5 @@ aside,nav{min-width:0;max-width:100%}.compact-hero.hero:not(.big){min-height:0;p
 .cal-day.picked .cal-mark{color:#fff}
 .cal-key{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px}
 .cal-key>span{display:inline-flex;align-items:center;gap:4px}
+@media(min-width:651px){.cal-day{grid-template-rows:auto 14px}.cal-marks{grid-template-columns:repeat(4,12px);align-items:center}}
+.cal-day:focus-visible,.gym-week .gym-tile:focus-visible{outline:2px solid #73548d;outline-offset:2px}
