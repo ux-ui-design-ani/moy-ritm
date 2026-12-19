@@ -72,3 +72,22 @@ aside,nav{min-width:0;max-width:100%}.compact-hero.hero:not(.big){min-height:0;p
 .gym-tile-copy .pill{font-size:12px}
 .gym-tile .gym-tile-foot{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:11px;padding:7px 10px;white-space:nowrap;line-height:1.2;font-size:12px;}
 @media(max-width:650px){.week.gym-week{grid-template-columns:minmax(0,1fr);gap:10px}.gym-week .gym-tile{grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:12px;min-height:84px}}
+
+.gym-week{align-items:start}
+.gym-slot{min-width:0}
+.week.gym-expanded-0{grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr))}
+.week.gym-expanded-1{grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}
+.week.gym-expanded-2{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,2fr)}
+.gym-slot .gym-drawer{margin-top:8px;overflow-wrap:anywhere}
+.gym-slot .gym-drawer .between{flex-wrap:wrap}
+@media(max-width:850px){.week.gym-week{grid-template-columns:minmax(0,1fr)}}
+.cal-switch{display:flex;gap:4px;width:max-content;max-width:100%;margin:0 auto 12px;padding:4px;background:#f4edf8;border-radius:14px}
+.cal-switch button{min-height:36px;padding:5px 13px;border-radius:11px}
+.cal-day{min-height:62px;grid-template-rows:auto 24px;align-content:center;justify-items:center;gap:4px}
+.cal-marks{display:grid;grid-template-columns:repeat(2,12px);grid-auto-rows:12px;justify-content:center;gap:1px 2px}
+.cal-mark{display:grid;place-items:center;width:12px;height:12px}
+.cal-mark svg{width:12px;height:12px;display:block}
+.cal-mark-food{color:#8f4572}.cal-mark-yoga{color:#674395}.cal-mark-lift{color:#315f9b}.cal-mark-task{color:#277057}
+.cal-day.picked .cal-mark{color:#fff}
+.cal-key{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px}
+.cal-key>span{display:inline-flex;align-items:center;gap:4px}

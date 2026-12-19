@@ -340,6 +340,7 @@ function showFood(){
   '<details class="card section" id="manual-food"'+(source?' open':'')+'><summary>'+(source?'Изменить продукт':'Добавить продукт вручную')+'</summary><p class="muted">КБЖУ с этикетки на 100 г.</p>'+
  form('food','<div class="fields">'+input('Название','name','value="'+esc(source?.name??'')+'" required maxlength="120" placeholder="Например, творог 5%"')+input('Вес порции, г','grams','inputmode="decimal" value="'+esc(source?.grams??'')+'" required placeholder="150"')+'</div><div class="fields four">'+nums+'</div><div id="manual-portion" class="manual-portion" role="status">'+preview+'</div><label class="muted row"><input class="manual-check" type="checkbox" name="remember"> Сохранить в моих продуктах</label>',source?'Сохранить изменения':'Добавить продукт')+(source?button('Отмена','foodCancel','','ghost'):'')+'</details>';
 }
+let calendarView='week';
 let gymOpened='', gymEditing=false, gymEditId='', gymActive='';
 const gymSession=k=>state.gymSessions?.[k];
 const gymPlan=k=>state.gymPlans?.[Gym.dayid(k)]||[];
@@ -382,6 +383,10 @@ function gymView(k){
  '</article>'+
  (count?'<div class="gym-finish">'+(count===total?gymSummary(k):'')+button('Завершить тренировку','gymFinish','','done')+'</div>':'')+'</section>';
 }
+function focusAction(action,value){
+ const buttons=document.querySelectorAll('button[data-action="'+action+'"]');
+ [...buttons].find(b=>b.dataset.val===value)?.focus({preventScroll:true});
+}
 function gymScroll(){
  const a=$('#gym-mode')||$('#gym-program');a?.scrollIntoView?.({block:'start'});
 }
@@ -391,10 +396,11 @@ function showTraining(){
  const items=[...state.training].sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||''));
  const anchor=new Date(date+'T12:00:00'), wd=(anchor.getDay()+6)%7;anchor.setDate(anchor.getDate()-wd);
  const week=[0,2,4].map(i=>{const x=new Date(anchor);x.setDate(x.getDate()+i);const k=dateKey(x);return {k,name:weeklyName(k),done:!!state.days[k]?.weeklyDone}});
- const plan=card('Моя неделя','<div class="week gym-week">'+week.map((x,i)=>{
+ const expanded=week.findIndex(x=>x.k===gymOpened);
+ const plan=card('Моя неделя','<div class="week gym-week'+(expanded>=0?' gym-expanded-'+expanded:'')+'">'+week.map((x,i)=>{
   const a=gymSession(x.k), picked=gymOpened===x.k;
-  return '<button class="week-tile gym-tile'+(x.done?' complete':'')+(picked?' picked':'')+'" type="button" aria-expanded="'+picked+'" aria-label="'+esc(['Понедельник','Среда','Пятница'][i]+': '+x.name+', '+dateStr(x.k))+'" data-action="gymOpen" data-val="'+x.k+'"><span class="gym-tile-copy">'+tag(['Понедельник','Среда','Пятница'][i])+'<strong>'+esc(x.name)+'</strong><span class="muted">'+dateStr(x.k)+'</span></span><span class="gym-tile-foot '+(x.done?'done':'soft')+'">'+esc(picked?'Свернуть':x.done?'✓ Сходила':a?'В процессе':'Открыть')+' <i aria-hidden="true">'+(picked?'⌃':'›')+'</i></span></button>';
- }).join('')+'</div>'+(week.some(x=>x.k===gymOpened)?gymDrawer(gymOpened):'')+
+  return '<div class="gym-slot"><button class="week-tile gym-tile'+(x.done?' complete':'')+(picked?' picked':'')+'" type="button" aria-expanded="'+picked+'"'+(picked?' aria-controls="gym-program"':'')+' aria-label="'+esc(['Понедельник','Среда','Пятница'][i]+': '+x.name+', '+dateStr(x.k))+'" data-action="gymOpen" data-val="'+x.k+'"><span class="gym-tile-copy">'+tag(['Понедельник','Среда','Пятница'][i])+'<strong>'+esc(x.name)+'</strong><span class="muted">'+dateStr(x.k)+'</span></span><span class="gym-tile-foot '+(x.done?'done':'soft')+'">'+esc(picked?'Свернуть':x.done?'✓ Сходила':a?'В процессе':'Открыть')+' <i aria-hidden="true">'+(picked?'⌃':'›')+'</i></span></button>'+(picked?gymDrawer(x.k):'')+'</div>';
+ }).join('')+'</div>'+
  '<details class="gym-import"><summary>Загрузить личную программу</summary><p class="muted">Один раз выбери файл. Твои упражнения сохранятся в этом браузере.</p><label class="field">Файл программы<input type="file" id="gym-import" accept=".json,application/json"></label></details>');
  return '<div class="section">'+plan+'</div><div class="section">'+yogaCard()+'</div><div class="grid">'+card('Добавить тренировку вне плана',form('training',input('Тренировка','name','placeholder="Например, ягодицы и ноги" maxlength="100" required')+'<div class="fields">'+fieldDate()+input('Время для календаря','time','type="time"')+'</div>','Добавить тренировку')+'<p class="muted">Файл .ics переносит разовую тренировку в календарь. Если указать время, сигнал будет за 30 минут; без времени это событие на весь день. Фоновых пушей из приложения нет.</p>')+
  card('План и отметки',(items.map(x=>entry('<b>'+esc(x.name)+'</b><p class="muted">'+dateStr(x.date)+' · '+esc(x.time||'Без времени')+'</p>',button(x.done?'✓ Сходила':'Сходила','trainingDone',x.id,x.done?'done':'soft')+button('В календарь','trainingCal',x.id,'ghost')+button('Убрать','trainingDelete',x.id,'ghost danger'))).join('')||empty('Тренировок пока нет.')))+'</div>';
@@ -521,7 +527,7 @@ document.addEventListener('click',e=>{
  const {action:a,val:v}=b.dataset,d=day();
  if(a==='gymOpen'){
   if(!goodDate(v)||!weeklyName(v))return;
-  gymOpened=gymOpened===v?'':v;gymEditing=false;gymEditId='';render();if(gymOpened)gymScroll();return;
+  gymOpened=gymOpened===v?'':v;gymEditing=false;gymEditId='';render();focusAction('gymOpen',v);return;
  }
  if(a==='gymEdit'){if(!weeklyName(gymOpened))return;gymEditing=!gymEditing;gymEditId='';render();gymScroll();return;}
  if(a==='gymEditRow'){if(!gymPlan(gymOpened).some(x=>x.id===v))return;gymEditId=v;render();$('#gym-program form input')?.focus();return;}
@@ -551,8 +557,10 @@ document.addEventListener('click',e=>{
   }
   save();gymScroll();return;
  }
- if(a==='calMonth'){const m=new Date(monthDate+'-01T12:00:00');m.setMonth(m.getMonth()+Number(v));monthDate=dateKey(m).slice(0,7);render();return;}
- if(a==='calDate'&&goodDate(v)){setDay(v);$('#cal-details')?.focus({preventScroll:true});return;}
+ if(a==='calView'&&(v==='week'||v==='month')){calendarView=v;monthDate=date.slice(0,7);render();focusAction('calView',v);return;}
+ if(a==='calWeek'&&(v==='-1'||v==='1')){setDay(offsetDay(date,7*Number(v)));focusAction('calWeek',v);return;}
+ if(a==='calMonth'&&(v==='-1'||v==='1')){const m=new Date(monthDate+'-01T12:00:00');m.setMonth(m.getMonth()+Number(v));monthDate=dateKey(m).slice(0,7);render();focusAction('calMonth',v);return;}
+ if(a==='calDate'&&goodDate(v)){setDay(v);focusAction('calDate',v);return;}
  if(a==='backToday'){setDay(today());return;}
  if(a==='yogaPick'){if(!yogaWeek().includes(v))return;yogaDate=v;yogaBloom=false;render();$('[data-action="yogaPick"][aria-pressed="true"]')?.focus({preventScroll:true});return;}
  if(a==='yogaMark'){
@@ -738,24 +746,44 @@ function calendarDay(k){
  const studies=state.subjects.flatMap(s=>s.tasks.filter(x=>x.due===k||x.doneAt===k||x.sentAt===k).map(x=>({name:s.name+': '+x.name,state:x.sentAt===k?'Сдала':x.doneAt===k?'Сделала':'Дедлайн'}))).concat(state.subjects.filter(s=>s.exam===k).map(s=>({name:s.name,state:s.examType||'Экзамен'})));
  const charges=state.subscriptions.filter(x=>Number.isInteger(x.day)&&monthCharge(x.day,Number(k.slice(0,4)),Number(k.slice(5,7))-1)===k);
  const vitamins=state.vitamins.filter(x=>d.taken.includes(x.id));
- const activity=!!(d.entries.length||d.water||d.taken.length||Object.values(d.meals).some(Boolean)||d.weeklyDone||d.yogaDone||t.length||plans.length||steps.length||studies.length||charges.length);
- return {d,t,plans,steps,studies,charges,vitamins,activity};
+ const marks=[
+  d.entries.length||Object.values(d.meals).some(Boolean),
+  d.yogaDone,
+  d.weeklyDone||gymSession(k)?.finished||t.some(x=>x.done),
+  plans.some(x=>x.done)||steps.length||studies.some(x=>x.state==='Сделала'||x.state==='Сдала')
+ ];
+ return {d,t,plans,steps,studies,charges,vitamins,marks};
+}
+const calendarMarks=[
+ ['food','Еда','<path d="M5 3v7m3-7v7m3-7v7c0 3-6 3-6 0m3 2v9M18 3c-3 3-4 6-4 10h4m0-10v18"/>'],
+ ['yoga','Йога','<path d="M12 19C8 16 7 11 12 5c5 6 4 11 0 14Zm0 0C5 19 3 15 3 10c6 0 8 4 9 9Zm0 0c7 0 9-4 9-9-6 0-8 4-9 9Z"/>'],
+ ['lift','Силовая','<path d="M2 12h3m14 0h3m-12 0h4"/><rect x="5" y="7" width="5" height="10" rx="1"/><rect x="14" y="7" width="5" height="10" rx="1"/>'],
+ ['task','Готовые дела','<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12 3 3 5-6"/>']
+];
+function calendarIcon([key,label,path]){
+ return '<span class="cal-mark cal-mark-'+key+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg></span>';
 }
 function showCalendar(){
  const start=new Date(monthDate+'-01T12:00:00'), year=start.getFullYear(), month=start.getMonth(), first=dateKey(start), lead=(start.getDay()+6)%7, count=new Date(year,month+1,0).getDate();
- const days=Array.from({length:lead+count},(_,i)=>{
-  if(i<lead)return '<span aria-hidden="true"></span>';
-  const k=offsetDay(first,i-lead), active=calendarDay(k).activity, practice=!!weeklyName(k), picked=k===date;
-  const label=longDate(k)+(k===today()?', сегодня':'')+(active?', есть записи':'')+(practice?', по плану тренировка':'');
-  return '<button class="cal-day'+(active?' has-entry':'')+(practice?' has-workout':'')+(picked?' picked':'')+(k===today()?' current':'')+'" type="button" aria-pressed="'+picked+'" aria-label="'+esc(label)+'" data-action="calDate" data-val="'+k+'"><span>'+Number(k.slice(-2))+'</span><i aria-hidden="true"></i></button>';
+ const isWeek=calendarView==='week', weekStart=offsetDay(date,-((new Date(date+'T12:00:00').getDay()+6)%7)), weekEnd=offsetDay(weekStart,6);
+ const short=k=>new Date(k+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+ const label=isWeek?(weekStart.slice(0,7)===weekEnd.slice(0,7)?Number(weekStart.slice(-2))+'–'+short(weekEnd):short(weekStart)+' – '+short(weekEnd)):start.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+ const days=Array.from({length:isWeek?7:lead+count},(_,i)=>{
+  if(!isWeek&&i<lead)return '<span aria-hidden="true"></span>';
+  const k=isWeek?offsetDay(weekStart,i):offsetDay(first,i-lead), picked=k===date, current=k===today();
+  const activity=calendarDay(k).marks, marks=calendarMarks.filter((_,idx)=>activity[idx]);
+  const name=[longDate(k),...(current?['сегодня']:[]),...marks.map(m=>m[1])].join(', ');
+  return '<button class="cal-day'+(picked?' picked':'')+(current?' current':'')+'" type="button" aria-pressed="'+picked+'"'+(current?' aria-current="date"':'')+' aria-controls="cal-details" aria-label="'+esc(name)+'" data-action="calDate" data-val="'+k+'"><span>'+Number(k.slice(-2))+'</span><span class="cal-marks">'+marks.map(calendarIcon).join('')+'</span></button>';
  }).join('');
+ const switchMode=['week','month'].map((m,i)=>'<button type="button" class="'+(calendarView===m?'':'soft')+'" data-action="calView" data-val="'+m+'" aria-pressed="'+(calendarView===m)+'">'+['Неделя','Месяц'][i]+'</button>').join('');
+ const nav=(dir,caption)=>'<button type="button" class="ghost" data-action="'+(isWeek?'calWeek':'calMonth')+'" data-val="'+dir+'" aria-label="'+caption+'">'+(dir<0?'‹':'›')+'</button>';
  const a=calendarDay(date), d=a.d, list=(all,render,blank)=>all.length?all.map(render).join(''):empty(blank);
  const nutrition=Object.entries(meals).filter(([k])=>d.meals[k]||d.entries.some(x=>x.meal===k)).map(([k,n])=>{
   const e=d.entries.filter(x=>x.meal===k);
   return '<div class="cal-meal"><b>'+n+'</b> · '+esc(macroText(total(e)))+groupEntries(e).map(g=>'<div class="neat-small">'+esc(g.item?g.item.name+' · '+f(g.item.grams)+' г':g.name)+' </div>').join('')+'</div>';
  }).join('');
- const ex=[...(weeklyName(date)?[{name:weeklyName(date),done:d.weeklyDone}]:[]),...a.t];
- return '<section class="card section cal-panel"><div class="between">'+button('‹','calMonth','-1','ghost')+'<h2>'+esc(start.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}))+'</h2>'+button('›','calMonth','1','ghost')+'</div><div class="cal-grid">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<span class="muted cal-wd">'+x+'</span>').join('')+days+'</div><div class="cal-key">● Есть записи &nbsp; ◦ Тренировка по плану</div></section>'+
+ const ex=[...(weeklyName(date)?[{name:weeklyName(date),done:d.weeklyDone||gymSession(date)?.finished}]:[]),...a.t];
+ return '<section class="card section cal-panel"><div class="cal-switch" role="group" aria-label="Вид календаря">'+switchMode+'</div><div class="between">'+nav(-1,isWeek?'Предыдущая неделя':'Предыдущий месяц')+'<h2 aria-live="polite">'+esc(label)+'</h2>'+nav(1,isWeek?'Следующая неделя':'Следующий месяц')+'</div><div class="cal-grid">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<span class="muted cal-wd">'+x+'</span>').join('')+days+'</div><div class="cal-key">'+calendarMarks.map(m=>'<span>'+calendarIcon(m)+esc(m[1])+'</span>').join('')+'</div></section>'+
  '<section id="cal-details" tabindex="-1" class="section"><div class="between"><h2>'+esc(longDate(date))+'</h2>'+link('Открыть день',href('today'))+'</div><div class="grid">'+
  card('Питание и вода',(nutrition||empty('Еду не записывала.'))+'<div class="cal-meal"><b>Вода</b> · '+f(d.water,0)+' мл</div>'+(a.vitamins.length?'<div class="neat-small">Отмечены: '+a.vitamins.map(x=>esc(x.name)).join(', ')+'</div>':''))+
  card('Дела и цели',list([...a.plans,...a.steps.map(name=>({name,done:true}))],x=>entry('<b>'+esc(x.name)+'</b>',tag(x.done?'Готово':'В плане',x.done)),'На эту дату дел нет.'))+
