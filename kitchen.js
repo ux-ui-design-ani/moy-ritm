@@ -1,5 +1,6 @@
 (function(root){
 'use strict';
+const catalog=typeof module!=='undefined'?require('./catalog.js'):root.FoodCatalog;
 const foods=[
  ['quinoa-c','Киноа, варёная',[120,4.4,1.92,21.3],'168917'],['quinoa-r','Киноа, сухая',[368,14.12,6.07,64.16],'168874'],
  ['shrimp-c','Креветки, варёные, без панциря',[119,22.78,1.7,1.52],'171971'],['shrimp-r','Креветки, сырые, без панциря',[71,13.61,1.01,.91],'174210'],
@@ -33,10 +34,43 @@ const norm=s=>String(s??'').toLowerCase().replace(/ё/g,'е');
 const measure=/^\s*[:—-]?\s*(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:г(?:рамм(?:ов|а)?)?|g)(?=$|[^\p{L}])\.?/iu;
 const units=/^\s*[:—-]?\s*(\d{1,5}(?:[.,]\d{1,2})?\s*(?:(?:маленьк|больш|небольш)[а-я]*\s+)?(?:шт(?:ук[аи]?)?|бан(?:очк[аиу]|к[аиу])|лож(?:к[аиу]|ек)|мл|ломтик[а-я]*|кусоч[а-я]*)(?![а-я])\.?)/iu;
 function parse(text,personal=[]){
- const raw=String(text).trim().slice(0,320), n=norm(raw), explicit=raw.match(/^([^:;\n]{1,65}):\s*(?=[\p{L}])/u), heading=n.match(/^(бутерброд[а-я]*|сэндвич[а-я]*|боул[а-я]*|салат[а-я]*|ролл[а-я]*|шаурм[а-я]*)\s*(?:[:—-]\s*|с[о]?\s+|$)/u), begin=explicit?.[0].length??heading?.[0].length??0;
+ const raw=String(text).trim().slice(0,320), n=norm(raw), explicit=raw.match(/^([^:;\n]{1,65}):\s*(?=[\p{L}])/u), heading=n.match(/^(бутерброд[а-я]*|сэндвич[а-я]*|боул[а-я]*|салат[а-я]*|ролл[а-я]*|шаурм[а-я]*|смузи)\s*(?:[:—-]\s*|с[о]?\s+|$)/u), begin=explicit?.[0].length??heading?.[0].length??0;
  const known=personal.filter(x=>x.name.trim().length>1).map(x=>[x.name,'✦',norm(x.name.trim()).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),[x.id]]);
  const hits=[];
- for(const [name,icon,pattern,ids,picks] of [...known,...rx]){
+ const prepPattern=String.raw`слабосол[а-я]*|малосол[а-я]*|подкопч[а-я]*|копчен[а-я]*|жарен[а-я]*|обжар[а-я]*|запечен[а-я]*|печен[а-я]*|варен[а-я]*|отвар[а-я]*|тушен[а-я]*|сыр[а-я]*|сух[а-я]*|готов[а-я]*|свеж[а-я]*|заморожен[а-я]*|морожен[а-я]*|в\s+аэрогрил[а-я]*|на\s+сковород[а-я]*|на\s+гриле|вкрутую|в\s+масле|в\s+собственном\s+соку|бур[а-я]*|бел[а-я]*|красн[а-я]*|черн[а-я]*`;
+ const friendly=(raw,ids,name)=>{
+  const choices=ids.map(id=>catalog.foods.find(x=>x[0]===id));
+  if(name==='Ягодная смесь Мираторг'&&!/мираторг|(?:^|\s)[vв]итамин/.test(raw))return '';
+  const variants=[
+   [/аэрогрил/,/аэрогрил/],[/сковород/,/сковород/],[/слабосол|малосол/,/слабосол/],
+   [/подкопч|копчен/,/подкопч/],[/пюре/,/пюре/],[/жарен|обжар/,/жарен|сковород/],
+   [/запеч|печен/,/запеч/],[/на\s+гриле/,/^гриль/],[/тушен/,/тушен/],[/в\s+масле/,/^в масле/],
+   [/собственном\s+соку/,/собственном соку/],[/заморожен|морожен/,/заморожен/],
+   [/варен|отвар|вкрутую/,/варен/],[/сух/,/сух/],[/сыр/,/сыр/],[/свеж/,/свеж/],
+   [/бур/,/бур/],[/красн/,/красн/],[/черн/,/черн/]
+  ];
+  for(const [a,b] of variants)if(a.test(raw)){
+   const hit=choices.find(x=>b.test(norm(x[5]))); if(hit)return hit[0];
+   if(choices.length>1)return '';
+  }
+  if(name==='Ягодная смесь Мираторг'&&/мираторг|[vв]итамин/.test(raw))return ids[0];
+  return ids.length===1?ids[0]:'';
+ };
+ for(const [name,pattern,ids] of catalog.groups){
+  const re=new RegExp(String.raw`(?<![а-яa-z0-9])(?:(?:${prepPattern})\s+)?(?:${pattern})(?![а-яa-z0-9])`,'giu');
+  for(const m of n.matchAll(re)){
+   const start=m.index;
+   if(start<begin||/без\s+(?:[а-я]+\s+){0,2}$/u.test(n.slice(Math.max(begin,start-30),start)))continue;
+   let end=start+m[0].length;
+   const prep=n.slice(end).match(new RegExp(String.raw`^(?:\s+(?:${prepPattern})(?![а-я])){1,2}`,'u'));
+   if(prep)end+=prep[0].length;
+   const grams=n.slice(end).match(measure), unit=grams?null:raw.slice(end).match(units);
+   if(grams||unit)end+=(grams||unit)[0].length;
+   let icon=({Рыба:'🐟','Мясо и яйца':'🍗',Гарниры:'🥔',Молочные:'🥛','Ягоды и фрукты':'🍓','Овощи и зелень':'🥬'})[catalog.foods.find(x=>x[0]===ids[0])?.[4]]||'✦';
+   hits.push({start,end,name:name==='Ягодная смесь Мираторг'&&!/мираторг|[vв]итамин/.test(m[0])?'Ягодная смесь':name,icon,ids,selected:friendly(m[0]+(prep?.[0]||''),ids,name),grams:grams?.[1]||'',hint:unit?.[1]||'',matched:raw.slice(start,end),priority:1});
+  }
+ }
+ for(const [name,icon,pattern,ids,picks] of [...known,...rx.filter(x=>!['Красная рыба','Киноа','Сливочный сыр','Курица','Рис','Яйцо','Банан','Яблоко'].includes(x[0]))]){
   const re=new RegExp('(?<![а-яa-z0-9])(?:'+pattern+')(?![а-яa-z0-9])','gi');
   for(const m of n.matchAll(re)){
    const start=m.index;if(start<begin||/без\s+(?:[а-я]+\s+){0,2}$/u.test(n.slice(Math.max(begin,start-30),start)))continue;
@@ -47,12 +81,12 @@ function parse(text,personal=[]){
    hits.push({start,end,name,icon,ids,selected:ids[chosen]||'',grams:grams?.[1]||'',hint:unit?.[1]||'',matched:raw.slice(start,end)});
   }
  }
- hits.sort((a,b)=>a.start-b.start||b.end-a.end);
+ hits.sort((a,b)=>a.start-b.start||b.end-a.end||(b.priority||0)-(a.priority||0));
  const parts=[];
  function remainder(a,b){
   for(const segment of raw.slice(a,b).split(/(?<!\d),(?!\d)|[,.;](?=\s|$)|[;\n]+|\s*\+\s*|\s+и\s+/iu)){
    const s=segment.replace(/^[\s:—,.()+-]+|[\s:—,.()+-]+$/gu,'').replace(/^(?:[сив]о?|из|на)\s+/iu,'').trim();
-   if(!s||/^(?:с|со|и|в|на|из|без)$/iu.test(s)||/^без\s/iu.test(s))continue;
+   if(!s||/^(?:с|со|и|в|на|из|без|г)$/iu.test(s)||/^без\s/iu.test(s))continue;
    const m=s.match(/^(.+?)\s+(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:г(?:рамм(?:ов|а)?)?|g)$/iu);
    parts.push({name:(m?.[1]||s).slice(0,90),icon:'✦',ids:[],selected:'',grams:m?.[2]||'',matched:s});
   }
