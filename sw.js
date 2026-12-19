@@ -1,7 +1,7 @@
 const scope = self.registration.scope;
 const tag = 'moy-ritm:' + scope + ':';
-const cacheName = tag + '11';
-const assets = ['', 'index.html', 'offline.js', 'logic.js?v=11', 'catalog.js?v=11', 'kitchen.js?v=11', 'app.js?v=11', 'style.css?v=11', 'icon.svg', 'icon.png', 'manifest.webmanifest'].map(path => new URL(path, scope).href);
+const cacheName = tag + '12';
+const assets = ['', 'index.html', 'offline.js', 'logic.js?v=12', 'catalog.js?v=12', 'kitchen.js?v=12', 'app.js?v=12', 'style.css?v=12', 'icon.svg', 'icon.png', 'manifest.webmanifest'].map(path => new URL(path, scope).href);
 const approved = new Set(assets);
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(cacheName);
