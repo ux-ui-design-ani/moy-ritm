@@ -41,7 +41,7 @@ function parse(text,personal=[]){
  const friendly=(raw,ids,name)=>{
   const choices=ids.map(id=>catalog.foods.find(x=>x[0]===id));
   if(name==='Ягодная смесь Мираторг'&&!/мираторг|(?:^|\s)[vв]итамин/.test(raw))return '';
-  if(/(?:^|\s)(?:сыр[а-я]*|сух[а-я]*)(?:\s|$)/.test(raw)&&choices.some(x=>['Рыба','Мясо и птица','Яйца','Гарниры'].includes(x[4])))return '';
+  if(/(?:^|\s)(?:сыр[а-я]*|сух[а-я]*)(?:\s|$)/.test(raw)&&choices.some(x=>['Рыба','Мясо и птица','Фарш','Яйца','Гарниры'].includes(x[4])))return '';
   const fat=raw.match(/(?:^|\s)(\d{1,2})\s*%/);
   const filtered=fat?choices.filter(x=>x[5].startsWith(fat[1]+'%')):[];
   const options=filtered.length?filtered:choices;
@@ -73,7 +73,7 @@ function parse(text,personal=[]){
    if(prep)end+=prep[0].length;
    const grams=n.slice(end).match(measure), unit=grams?null:raw.slice(end).match(units);
    if(grams||unit)end+=(grams||unit)[0].length;
-   let icon=({Рыба:'🐟','Мясо и птица':'🍗','Яйца':'🥚',Гарниры:'🥔',Молочные:'🥛','Ягоды и фрукты':'🍓','Овощи и зелень':'🥬'})[catalog.foods.find(x=>x[0]===ids[0])?.[4]]||'✦';
+   let icon=({Рыба:'🐟','Мясо и птица':'🍗','Фарш':'🍗','Яйца':'🥚',Гарниры:'🥔',Молочные:'🥛','Ягоды и фрукты':'🍓','Овощи и зелень':'🥬'})[catalog.foods.find(x=>x[0]===ids[0])?.[4]]||'✦';
    hits.push({start,end,name:name==='Ягодная смесь Мираторг'&&!/мираторг|[vв]итамин/.test(m[0])?'Ягодная смесь':name,icon,ids,selected:friendly(m[0]+(fat?.[0]||'')+(prep?.[0]||''),ids,name),grams:grams?.[1]||'',hint:unit?.[1]||'',matched:raw.slice(start,end),priority:1,matchLength:m[0].length});
   }
  }
