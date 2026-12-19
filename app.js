@@ -340,11 +340,62 @@ function showFood(){
   '<details class="card section" id="manual-food"'+(source?' open':'')+'><summary>'+(source?'Изменить продукт':'Добавить продукт вручную')+'</summary><p class="muted">КБЖУ с этикетки на 100 г.</p>'+
  form('food','<div class="fields">'+input('Название','name','value="'+esc(source?.name??'')+'" required maxlength="120" placeholder="Например, творог 5%"')+input('Вес порции, г','grams','inputmode="decimal" value="'+esc(source?.grams??'')+'" required placeholder="150"')+'</div><div class="fields four">'+nums+'</div><div id="manual-portion" class="manual-portion" role="status">'+preview+'</div><label class="muted row"><input class="manual-check" type="checkbox" name="remember"> Сохранить в моих продуктах</label>',source?'Сохранить изменения':'Добавить продукт')+(source?button('Отмена','foodCancel','','ghost'):'')+'</details>';
 }
+let gymOpened='', gymEditing=false, gymEditId='', gymActive='';
+const gymSession=k=>state.gymSessions?.[k];
+const gymPlan=k=>state.gymPlans?.[Gym.dayid(k)]||[];
+const gymLogWeight=w=>Number.isFinite(w)?f(w,3)+' кг':'';
+function gymPrev(k,name){
+ const last=Gym.previous(state.gymSessions||{},k,name);
+ return last?'Последний вес: '+gymLogWeight(last.weight)+' · '+dateStr(last.date):'';
+}
+function gymSummary(k){
+ const a=gymSession(k);if(!a)return '';
+ const rows=a.workout.filter(x=>Object.hasOwn(a.done,x.id));
+ if(!rows.length)return '';
+ return '<div class="gym-summary">'+rows.map(x=>'<div class="gym-summary-row"><span aria-hidden="true">✓</span><div><b>'+esc(x.name)+'</b><small>'+esc(x.scheme)+'</small></div><b>'+esc(gymLogWeight(a.done[x.id].weight))+'</b></div>').join('')+'</div>';
+}
+function gymDrawer(k){
+ const a=gymSession(k), exercises=gymPlan(k), edit=exercises.find(x=>x.id===gymEditId), canStart=k<=today();
+ const rows=exercises.map((x,i)=>'<div class="gym-plan-row"><b class="gym-index">'+(i+1)+'</b><div><b>'+esc(x.name)+'</b><small>'+esc(x.scheme)+(gymPrev(k,x.name)?' · '+esc(gymPrev(k,x.name)):'')+'</small></div>'+
+ (gymEditing?'<div class="gym-actions">'+button('Изменить','gymEditRow',x.id,'ghost')+(i?button('↑','gymUp',x.id,'ghost'):'')+(i<exercises.length-1?button('↓','gymDown',x.id,'ghost'):'')+iconAction('remove','gymRemove',x.id,'Убрать: '+x.name)+'</div>':'')+'</div>').join('');
+ const primary=a?.finished?tag('✓ Тренировка завершена',true):!canStart?tag('Можно открыть в день тренировки'):a||exercises.length?button(a?'Продолжить':'Я в зале','gymStart',k,'fit'):'';
+ return '<section id="gym-program" class="gym-drawer"><div class="between"><div><div class="eyebrow">'+esc(longDate(k))+'</div><h3>'+esc(weeklyName(k))+'</h3></div>'+button(gymEditing?'Готово':'Изменить упражнения','gymEdit',k,'soft')+'</div>'+
+ (a?.finished&&!gymEditing?'<details><summary>Посмотреть завершённую тренировку</summary>'+gymSummary(k)+'</details>':'')+
+ (rows||empty('Здесь будут упражнения. Добавь их вручную или загрузи файл программы.'))+
+ (gymEditing?form('gymPlan','<div class="fields">'+input('Упражнение','name','maxlength="120" required value="'+esc(edit?.name??'')+'"')+input('Повторы × подходы или время','scheme','maxlength="120" required value="'+esc(edit?.scheme??'')+'"')+'</div>',edit?'Сохранить упражнение':'Добавить упражнение'):'')+
+ '<div class="row gym-actions">'+primary+(canStart&&!a&&!state.days[k]?.weeklyDone?button('Сходила, без записи','weeklyMark',k,'ghost'):'')+'</div></section>';
+}
+function gymView(k){
+ const a=gymSession(k);if(!a||a.finished)return '';
+ const count=Object.keys(a.done).length, x=a.workout[a.cursor], total=a.workout.length;
+ const progress='<div class="gym-progress" role="progressbar" aria-label="Готовые упражнения" aria-valuenow="'+count+'" aria-valuemax="'+total+'"><i style="width:'+100*count/total+'%"></i></div>';
+ const picks=a.workout.map((r,j)=>'<button type="button" class="gym-dot'+(Object.hasOwn(a.done,r.id)?' checked':'')+'" aria-label="'+esc((j+1)+'. '+r.name+(Object.hasOwn(a.done,r.id)?', сделано':''))+'" aria-pressed="'+(j===a.cursor)+'" data-action="gymGo" data-val="'+j+'">'+(Object.hasOwn(a.done,r.id)?'✓':j+1)+'</button>').join('');
+ const last=x?gymPrev(k,x.name):'', checked=x&&Object.hasOwn(a.done,x.id), lastOwn=checked?gymLogWeight(a.done[x.id].weight):'';
+ const cap=x?'Упражнение '+(a.cursor+1)+' из '+total:'Итоги тренировки';
+ return '<section id="gym-mode" class="gym-stage"><div class="between"><div><div class="eyebrow">Я в зале · '+esc(dateStr(k))+'</div><h2>'+esc(weeklyName(k))+'</h2></div>'+button('Свернуть','gymExit','','ghost')+'</div>'+
+ '<div class="gym-progress-note">'+count+' из '+total+' упражнений готово</div>'+progress+'<div class="gym-dots" role="group" aria-label="Перейти к упражнению">'+picks+'</div>'+
+ '<article class="gym-current"><div class="eyebrow">'+cap+'</div>'+
+ (x?'<h3>'+esc(x.name)+'</h3><div class="gym-scheme">'+esc(x.scheme)+'</div><p class="muted">'+esc(last||'Вес можно оставить пустым.')+'</p>'+
+ '<form class="stack" data-form="gymDone">'+input('Вес, кг (необязательно)','gymWeight','id="gym-weight" inputmode="decimal" maxlength="8" value="'+esc(a.drafts?.[x.id]??(lastOwn?a.done[x.id].weight:''))+'"')+
+ '<div class="row gym-actions"><button type="submit">'+(checked?'Сохранить и дальше':'Сделала →')+'</button>'+button('Пропустить пока','gymSkip','','ghost')+(checked?button('Снять отметку','gymUndo','','ghost'):'')+'</div></form>':
+ '<h3>'+(count===total?'Все упражнения отмечены':'Тренировка сохранена')+'</h3><p class="muted">Можно вернуться к любому упражнению выше.</p>')+
+ '</article>'+
+ (count?'<div class="gym-finish">'+(count===total?gymSummary(k):'')+button('Завершить тренировку','gymFinish','','done')+'</div>':'')+'</section>';
+}
+function gymScroll(){
+ const a=$('#gym-mode')||$('#gym-program');a?.scrollIntoView?.({block:'start'});
+}
+
 function showTraining(){
+ if(gymActive&&gymSession(gymActive)&&!gymSession(gymActive).finished)return gymView(gymActive);
  const items=[...state.training].sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||''));
  const anchor=new Date(date+'T12:00:00'), wd=(anchor.getDay()+6)%7;anchor.setDate(anchor.getDate()-wd);
  const week=[0,2,4].map(i=>{const x=new Date(anchor);x.setDate(x.getDate()+i);const k=dateKey(x);return {k,name:weeklyName(k),done:!!state.days[k]?.weeklyDone}});
- const plan=card('Моя неделя','<div class="week">'+week.map((x,i)=>'<div class="week-tile '+(x.done?'complete':'')+'">'+tag(['Понедельник','Среда','Пятница'][i])+'<h3>'+esc(x.name)+'</h3><span class="muted">'+dateStr(x.k)+'</span>'+button(x.done?'✓ Сходила':'Сходила','weeklyMark',x.k,x.done?'done':'soft')+'</div>').join('')+'</div><p class="muted">Постоянный план без привязки ко времени. Дата сверху переключает неделю.</p>');
+ const plan=card('Моя неделя','<div class="week gym-week">'+week.map((x,i)=>{
+  const a=gymSession(x.k), picked=gymOpened===x.k, summary=x.done?'✓ Сходила':a?'В процессе':gymPlan(x.k).length?gymPlan(x.k).length+' упражнений':'Открыть программу';
+  return '<button class="week-tile gym-tile'+(x.done?' complete':'')+(picked?' picked':'')+'" type="button" aria-expanded="'+picked+'" aria-label="'+esc(['Понедельник','Среда','Пятница'][i]+': '+x.name+', '+dateStr(x.k))+'" data-action="gymOpen" data-val="'+x.k+'">'+tag(['Понедельник','Среда','Пятница'][i])+'<strong>'+esc(x.name)+'</strong><span class="muted">'+dateStr(x.k)+'</span><span class="gym-tile-foot">'+esc(summary)+' <i aria-hidden="true">'+(picked?'⌃':'›')+'</i></span></button>';
+ }).join('')+'</div>'+(week.some(x=>x.k===gymOpened)?gymDrawer(gymOpened):'')+
+ '<details class="gym-import"><summary>Загрузить личную программу</summary><p class="muted">Один раз выбери файл. Твои упражнения сохранятся в этом браузере.</p><label class="field">Файл программы<input type="file" id="gym-import" accept=".json,application/json"></label></details>');
  return '<div class="section">'+plan+'</div><div class="section">'+yogaCard()+'</div><div class="grid">'+card('Добавить тренировку вне плана',form('training',input('Тренировка','name','placeholder="Например, ягодицы и ноги" maxlength="100" required')+'<div class="fields">'+fieldDate()+input('Время для календаря','time','type="time"')+'</div>','Добавить тренировку')+'<p class="muted">Файл .ics переносит разовую тренировку в календарь. Если указать время, сигнал будет за 30 минут; без времени это событие на весь день. Фоновых пушей из приложения нет.</p>')+
  card('План и отметки',(items.map(x=>entry('<b>'+esc(x.name)+'</b><p class="muted">'+dateStr(x.date)+' · '+esc(x.time||'Без времени')+'</p>',button(x.done?'✓ Сходила':'Сходила','trainingDone',x.id,x.done?'done':'soft')+button('В календарь','trainingCal',x.id,'ghost')+button('Убрать','trainingDelete',x.id,'ghost danger'))).join('')||empty('Тренировок пока нет.')))+'</div>';
 }
@@ -414,6 +465,20 @@ document.addEventListener('submit',e=>{
  const fd=new FormData(e.target), d=day();
  try{
   if(action==='kitchenParse'){const value=String(fd.get('kitchenText')||'').trim();if(value)parseKitchen(value.slice(0,320));return;}
+  if(action==='gymPlan'){
+   if(!gymEditing||!weeklyName(gymOpened))return;
+   state.gymPlans??={};const rows=state.gymPlans[Gym.dayid(gymOpened)]??=[];
+   const name=txt(fd,'name').slice(0,120),scheme=txt(fd,'scheme').slice(0,120), old=rows.find(x=>x.id===gymEditId);
+   if(old)Object.assign(old,{name,scheme});else{if(rows.length>=30)throw Error('До 30 упражнений в программе.');rows.push({id:uid(),name,scheme});}
+   gymEditId='';save('Программа сохранена.');return;
+  }
+  if(action==='gymDone'){
+   const session=gymSession(gymActive), x=session?.workout[session.cursor];if(!x||session.finished)return;
+   const weight=Gym.weight(fd.get('gymWeight'));session.done[x.id]={weight};
+   session.drafts??={};delete session.drafts[x.id];
+   session.cursor=Gym.next(session,session.cursor);
+   save('Упражнение отмечено.');gymScroll();return;
+  }
   if(action==='food'){
    const name=txt(fd,'name'), grams=safeNum(fd,'grams',20000,.01), macros=[0,1,2,3].map((x)=>safeNum(fd,'m'+x,x===0?1000:100));
    const original=d.entries.find(x=>x.id===editFood);
@@ -454,6 +519,38 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b)return;
  const {action:a,val:v}=b.dataset,d=day();
+ if(a==='gymOpen'){
+  if(!goodDate(v)||!weeklyName(v))return;
+  gymOpened=gymOpened===v?'':v;gymEditing=false;gymEditId='';render();if(gymOpened)gymScroll();return;
+ }
+ if(a==='gymEdit'){if(!weeklyName(gymOpened))return;gymEditing=!gymEditing;gymEditId='';render();gymScroll();return;}
+ if(a==='gymEditRow'){if(!gymPlan(gymOpened).some(x=>x.id===v))return;gymEditId=v;render();$('#gym-program form input')?.focus();return;}
+ if(['gymUp','gymDown','gymRemove'].includes(a)){
+  const rows=gymPlan(gymOpened), i=rows.findIndex(x=>x.id===v);
+  if(i<0)return;
+  if(a==='gymRemove'){if(!confirm('Убрать упражнение из будущей программы? История останется.'))return;rows.splice(i,1);if(gymEditId===v)gymEditId='';}
+  else {const j=i+(a==='gymUp'?-1:1);if(j<0||j>=rows.length)return;[rows[i],rows[j]]=[rows[j],rows[i]];}
+  save('Программа сохранена.');return;
+ }
+ if(a==='gymStart'){
+  if(!goodDate(v)||!weeklyName(v)||v>today()||gymSession(v)?.finished)return;
+  try{const items=gymPlan(v);state.gymSessions??={};state.gymSessions[v]??=Gym.createSession(items);gymActive=v;gymEditing=false;save();gymScroll();}catch(err){flash(err.message);}return;
+ }
+ if(a==='gymExit'){gymOpened=gymActive;gymActive='';render();gymScroll();return;}
+ if(['gymGo','gymSkip','gymUndo','gymFinish'].includes(a)){
+  const k=gymActive, session=gymSession(k);if(!session||session.finished)return;
+  const row=session.workout[session.cursor];
+  if(a==='gymGo'){const i=Number(v);if(!Number.isInteger(i)||i<0||i>=session.workout.length)return;session.cursor=i;}
+  else if(a==='gymSkip'){session.cursor=Gym.next(session,session.cursor);}
+  else if(a==='gymUndo'){if(!row)return;delete session.done[row.id];}
+  else {
+   const n=Object.keys(session.done).length;if(!n)return;
+   if(n<session.workout.length&&!confirm('Завершить с '+n+' из '+session.workout.length+' упражнений?'))return;
+   session.finished=true;const record=state.days[k]??={entries:[],water:0,taken:[],meals:{}};record.weeklyDone=true;
+   gymOpened=k;gymActive='';save('Тренировка сохранена.');gymScroll();return;
+  }
+  save();gymScroll();return;
+ }
  if(a==='calMonth'){const m=new Date(monthDate+'-01T12:00:00');m.setMonth(m.getMonth()+Number(v));monthDate=dateKey(m).slice(0,7);render();return;}
  if(a==='calDate'&&goodDate(v)){setDay(v);$('#cal-details')?.focus({preventScroll:true});return;}
  if(a==='backToday'){setDay(today());return;}
@@ -541,10 +638,15 @@ document.addEventListener('click',e=>{
 });
 function validBackup(o){
  const s=o?.state, obj=x=>x&&typeof x==='object'&&!Array.isArray(x), array=(x,fn)=>Array.isArray(x)&&x.every(fn), st=x=>typeof x==='string', id=x=>obj(x)&&st(x.id)&&st(x.name), bool=x=>typeof x==='boolean', pos=x=>Number.isFinite(x)&&x>=0, qty=x=>Array.isArray(x)&&x.length===4&&x.every(pos);
- return o?.version===1&&obj(s)&&obj(s.days)&&Object.entries(s.days).every(([k,d])=>goodDate(k)&&obj(d)&&pos(d.water)&&(!d.waterLog||array(d.waterLog,pos))&&array(d.taken,st)&&obj(d.meals)&&(d.plan==null||array(d.plan,x=>id(x)&&bool(x.done)&&(!x.time||/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(x.time))))&&array(d.entries,x=>id(x)&&qty(x.macros)&&x.grams>0&&Number.isFinite(x.grams)&&Object.hasOwn(meals,x.meal)))&&(!s.dishes||array(s.dishes,x=>id(x)&&Object.hasOwn(meals,x.meal)&&array(x.entries,z=>obj(z)&&st(z.name)&&qty(z.macros)&&Number.isFinite(z.grams)&&z.grams>0)))&&array(s.vitamins,id)&&array(s.foods,x=>id(x)&&qty(x.macros))&&array(s.training,x=>id(x)&&goodDate(x.date)&&(!x.time||/^\d{2}:\d{2}$/.test(x.time))&&bool(x.done))&&array(s.subscriptions,x=>id(x)&&pos(x.amount)&&(x.day===null||(Number.isInteger(x.day)&&x.day>=1&&x.day<=31)))&&array(s.subjects,x=>id(x)&&array(x.tasks,t=>id(t)&&(!t.due||goodDate(t.due))&&bool(t.done)&&bool(t.sent)))&&array(s.goals,x=>id(x)&&array(x.steps,t=>id(t)&&bool(t.done)));
+ const ex=x=>id(x)&&/^[a-zA-Z0-9._-]{1,100}$/.test(x.id)&&st(x.scheme)&&x.name.length<=120&&x.scheme.length<=120;
+ const wp=s?.gymPlans, ws=s?.gymSessions;
+ const gymOK=(wp===undefined||obj(wp)&&Object.entries(wp).every(([d,p])=>Gym.slots.includes(d)&&array(p,ex)&&p.length<=30))&&
+ (ws===undefined||obj(ws)&&Object.entries(ws).every(([k,g])=>goodDate(k)&&obj(g)&&array(g.workout,ex)&&g.workout.length>0&&g.workout.length<=30&&Number.isInteger(g.cursor)&&g.cursor>=0&&g.cursor<=g.workout.length&&bool(g.finished)&&obj(g.done)&&Object.entries(g.done).every(([id,y])=>g.workout.some(x=>x.id===id)&&obj(y)&&(y.weight===null||pos(y.weight)&&y.weight<=2000))&&(!g.drafts||obj(g.drafts)&&Object.entries(g.drafts).every(([id,v])=>g.workout.some(x=>x.id===id)&&st(v)&&v.length<=8))));
+ return gymOK&&o?.version===1&&obj(s)&&obj(s.days)&&Object.entries(s.days).every(([k,d])=>goodDate(k)&&obj(d)&&pos(d.water)&&(!d.waterLog||array(d.waterLog,pos))&&array(d.taken,st)&&obj(d.meals)&&(d.plan==null||array(d.plan,x=>id(x)&&bool(x.done)&&(!x.time||/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(x.time))))&&array(d.entries,x=>id(x)&&qty(x.macros)&&x.grams>0&&Number.isFinite(x.grams)&&Object.hasOwn(meals,x.meal)))&&(!s.dishes||array(s.dishes,x=>id(x)&&Object.hasOwn(meals,x.meal)&&array(x.entries,z=>obj(z)&&st(z.name)&&qty(z.macros)&&Number.isFinite(z.grams)&&z.grams>0)))&&array(s.vitamins,id)&&array(s.foods,x=>id(x)&&qty(x.macros))&&array(s.training,x=>id(x)&&goodDate(x.date)&&(!x.time||/^\d{2}:\d{2}$/.test(x.time))&&bool(x.done))&&array(s.subscriptions,x=>id(x)&&pos(x.amount)&&(x.day===null||(Number.isInteger(x.day)&&x.day>=1&&x.day<=31)))&&array(s.subjects,x=>id(x)&&array(x.tasks,t=>id(t)&&(!t.due||goodDate(t.due))&&bool(t.done)&&bool(t.sent)))&&array(s.goals,x=>id(x)&&array(x.steps,t=>id(t)&&bool(t.done)));
 }
 document.addEventListener('input',e=>{
  const t=e.target, card=t.closest('[data-ing]');
+ if(t.id==='gym-weight'){const pencil=gymSession(gymActive), item=pencil?.workout[pencil.cursor];if(item&&!pencil.finished){(pencil.drafts??={})[item.id]=String(t.value).slice(0,8);try{localStorage.setItem(KEY,JSON.stringify(state));}catch{storageOK=false;}}return;}
  if(t.closest('[data-form="food"]'))manualPreview(t.closest('form'));
  if(t.id==='catalog-search'){catQuery=t.value;$('#catalog-results').innerHTML=catalogResults();}
  else if(t.id==='kitchen-text')kitchenDraft.text=t.value;
@@ -562,6 +664,15 @@ document.addEventListener('change',async e=>{
   kitchenDraft.rows[i].selected=t.value;replaceIngredient(i);
   $('[data-ing="'+i+'"] [data-kit="selected"]')?.focus({preventScroll:true});
  }
+ else if(t.id==='gym-import'&&t.files[0]){
+  try{
+   if(t.files[0].size>45000)throw Error('Файл программы слишком большой.');
+   const plans=Gym.readPlan(JSON.parse(await t.files[0].text()));
+   if(Object.values(state.gymPlans||{}).some(p=>p.length)&&!confirm('Заменить упражнения в трёх программах? История тренировок останется.')){t.value='';return;}
+   state.gymPlans=Object.fromEntries(Object.entries(plans).map(([k,arr])=>[k,arr.map(x=>({...x,id:uid()}))]));
+   gymEditing=false;gymEditId='';save('Три программы загружены.');
+  }catch(err){flash(err.message||'Не удалось загрузить программу.');t.value='';}
+ }
  else if(t.id==='globalDate'&&goodDate(t.value)){setDay(t.value)}
  else if(t.id==='catalog-category'){catGroup=t.value;$('#catalog-results').innerHTML=catalogResults();}
  else if(t.dataset.due){if(!t.value||goodDate(t.value)){const x=taskAt(t.dataset.due);x.due=t.value;x.autoDue=false;save('Дедлайн сохранён.')}}
@@ -571,7 +682,7 @@ document.addEventListener('change',async e=>{
 const longDate=k=>new Date(k+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
 const clockText=()=>new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',hour12:false});
 const offsetDay=(k,i)=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+i);return dateKey(d)};
-function setDay(k){date=k;followToday=k===today();monthDate=k.slice(0,7);yogaDate='';yogaBloom=false;editFood=null;editingPlan='';kitchenSaved=false;dishPicker=false;render();}
+function setDay(k){date=k;followToday=k===today();monthDate=k.slice(0,7);gymActive='';gymOpened='';gymEditing=false;gymEditId='';yogaDate='';yogaBloom=false;editFood=null;editingPlan='';kitchenSaved=false;dishPicker=false;render();}
 let clockTimer;
 function scheduleClock(){
  clearTimeout(clockTimer);
@@ -648,7 +759,7 @@ function showCalendar(){
  '<section id="cal-details" tabindex="-1" class="section"><div class="between"><h2>'+esc(longDate(date))+'</h2>'+link('Открыть день',href('today'))+'</div><div class="grid">'+
  card('Питание и вода',(nutrition||empty('Еду не записывала.'))+'<div class="cal-meal"><b>Вода</b> · '+f(d.water,0)+' мл</div>'+(a.vitamins.length?'<div class="neat-small">Отмечены: '+a.vitamins.map(x=>esc(x.name)).join(', ')+'</div>':''))+
  card('Дела и цели',list([...a.plans,...a.steps.map(name=>({name,done:true}))],x=>entry('<b>'+esc(x.name)+'</b>',tag(x.done?'Готово':'В плане',x.done)),'На эту дату дел нет.'))+
- card('Силовые и йога',list(ex,x=>entry('<b>'+esc(x.name)+'</b>',tag(x.done?'Сходила':'В плане',x.done)),'На эту дату силовых нет.')+entry('<b>Йога</b>',tag(d.yogaDone?'Сделана':'Без отметки',!!d.yogaDone)))+
+ card('Силовые и йога',list(ex,x=>entry('<b>'+esc(x.name)+'</b>',tag(x.done?'Сходила':'В плане',x.done)),'На эту дату силовых нет.')+gymSummary(date)+entry('<b>Йога</b>',tag(d.yogaDone?'Сделана':'Без отметки',!!d.yogaDone)))+
  card('Учёба',list(a.studies,x=>entry('<b>'+esc(x.name)+'</b>',tag(x.state,x.state!=='Дедлайн')),'Нет отметок или дедлайнов.'))+
  (a.charges.length?card('Плановые списания',a.charges.map(x=>entry('<b>'+esc(x.name)+'</b>',tag(money(x.amount)))).join('')):'')+
  '</div></section>';
