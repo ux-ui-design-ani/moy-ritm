@@ -34,7 +34,7 @@ const tab=()=>Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1)
 function flash(t){const q=$('#toast');q.textContent=t;q.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>q.classList.remove('show'),3100)}
 const gardenMeta={
  care:{name:'Клевер заботы',label:'Забота',tone:'mint',color:'#b0ecd6',leaf:'#61ba99',tip:'Запиши воду или приём пищи. Размер порции и калории на рост не влияют.',link:'Еда и дневник',route:'food'},
- movement:{name:'Лунная орхидея',label:'Движение',tone:'lilac',color:'#d7b6ff',leaf:'#a78ee9',tip:'Отметь тренировку, когда сходила. В день отдыха растение ничего не теряет.',link:'Открыть тренировки',route:'training'},
+ movement:{name:'Лунная орхидея',label:'Движение',tone:'lilac',color:'#d7b6ff',leaf:'#a78ee9',tip:'Отметь йогу или тренировку. В день отдыха растение ничего не теряет.',link:'Открыть тренировки',route:'training'},
  study:{name:'Звёздный ирис',label:'Учёба',tone:'sky',color:'#b6dfff',leaf:'#779de4',tip:'Поставь «Сделала» или «Сдала» у любой работы. В один день засчитывается один шаг.',link:'Открыть учёбу',route:'study'},
  focus:{name:'Роза намерений',label:'Мой шаг',tone:'peach',color:'#ffc8bc',leaf:'#d986af',tip:'Отметь дело на день или шаг в большой цели.',link:'Открыть цели',route:'goals'}
 };
@@ -114,9 +114,9 @@ function showToday(){
  const d=day(), task=upcoming(), charges=nextCharges(), tr=state.training.filter(x=>x.date===date), wk=weeklyName(date), left=Math.max(0,waterGoal-d.water), dueNow=task.filter(x=>x.due<=date);
  return nextWorkoutCard()+planForUI()+summary()+'<div class="grid">'+
  card('Вода','<div class="water"><div class="water-orbit" style="--pct:'+Math.min(100,d.water/waterGoal*100)+'%"><div><b>'+f(d.water,0)+'</b><small>из 2 000 мл</small></div></div><div><h3>'+(left?'Осталось '+f(left,0)+' мл':'Цель на день выполнена')+'</h3><p class="muted">Записывай тот объём, который действительно выпила.</p></div></div>'+form('water',input('Сколько выпила, мл','volume','type="number" min="1" max="5000" placeholder="Например, 360" required'),'Добавить воду')+(d.water?'<div class="spaced">'+button('Отменить последнее','undoWater','','ghost')+'</div>':''),'water-card jump-water')+
- card('Витамины','<p class="muted">Отмечай приём по своему списку.</p>'+(state.vitamins.map(x=>entry('<b>'+esc(x.name)+'</b>'+(x.note?'<p class="muted">'+esc(x.note)+'</p>':''),button(d.taken.includes(x.id)?'✓ Принято':'Отметить','take',x.id,d.taken.includes(x.id)?'done':'soft')+button('Убрать','removeVitamin',x.id,'ghost'))).join('')||empty('Добавь название, чтобы отмечать приём.'))+'<div class="spaced">'+form('vitamin','<div class="fields">'+input('Название','name','maxlength="80" placeholder="Название" required')+input('Моя пометка','note','maxlength="80" placeholder="По желанию"')+'</div>','Добавить в список')+'</div><details><summary>Загрузить мой список</summary><p class="muted">Этот файл добавит привычки в браузер, не удаляя текущие записи.</p><label class="field">Личный файл настроек<input type="file" id="preset" accept=".json,application/json"></label></details>')+
+ card('Витамины и добавки',supplementQuick()+(state.vitamins.map(x=>entry('<b>'+esc(x.name)+'</b>'+(x.note?'<p class="muted">'+esc(x.note)+'</p>':''),button(d.taken.includes(x.id)?'✓ Принято':'Отметить','take',x.id,d.taken.includes(x.id)?'done':'soft')+button('Убрать','removeVitamin',x.id,'ghost'))).join('')||empty('Добавь название, чтобы отмечать приём.'))+'<div class="spaced">'+form('vitamin','<div class="fields">'+input('Название','name','maxlength="80" placeholder="Название" required')+input('Моя пометка','note','maxlength="80" placeholder="По желанию"')+'</div>','Добавить в список')+'</div><details><summary>Загрузить мой список</summary><p class="muted">Этот файл добавит привычки в браузер, не удаляя текущие записи.</p><label class="field">Личный файл настроек<input type="file" id="preset" accept=".json,application/json"></label></details>')+
  card('Приёмы пищи',Object.entries(meals).map(([k,n])=>entry('<b>'+n+'</b> '+(d.meals[k]?tag('Отмечен',true):''),button('Открыть','mealLink',k,'ghost'))).join(''))+
- card('Тренировки на дату',(wk?entry('<b>'+esc(wk)+'</b><p class="muted">По недельному плану</p>',button(d.weeklyDone?'✓ Сходила':'Сходила','weeklyMark','',d.weeklyDone?'done':'soft')):'')+(tr.map(x=>entry('<b>'+esc(x.name)+'</b><p class="muted">'+esc(x.time||'Без времени')+'</p>',button(x.done?'Сходила':'Отметить','trainingDone',x.id,x.done?'done':'soft'))).join('')||(wk?'':empty('На эту дату тренировок пока нет.')))+'<div class="row">'+link('Запланировать',href('training'))+'</div>')+
+ card('Тренировки на дату',yogaRow(d)+(wk?entry('<b>'+esc(wk)+'</b><p class="muted">По недельному плану</p>',button(d.weeklyDone?'✓ Сходила':'Сходила','weeklyMark','',d.weeklyDone?'done':'soft')):'')+(tr.map(x=>entry('<b>'+esc(x.name)+'</b><p class="muted">'+esc(x.time||'Без времени')+'</p>',button(x.done?'Сходила':'Отметить','trainingDone',x.id,x.done?'done':'soft'))).join('')||(wk?'':empty('На эту дату тренировок пока нет.')))+'<div class="row">'+link('Запланировать',href('training'))+'</div>')+
  card('Ближайшие дедлайны',(dueNow.length?'<p>'+tag('Сегодня или просрочено: '+dueNow.length)+'</p>':'')+(task.slice(0,4).map(x=>entry('<b>'+esc(x.subject)+': '+esc(x.name)+'</b><p class="muted">'+dateStr(x.due)+'</p>',x.late?tag('Просрочено'):tag(x.done?'Осталось сдать':'Нужно сделать'))).join('')||empty('Добавь даты лабораторных и курсовых.'))+'<div class="row">'+link('Открыть учёбу',href('study'))+'</div>')+
  card('Ближайшие списания',(charges.slice(0,4).map(x=>entry('<b>'+esc(x.name)+'</b><p class="muted">'+dateStr(x.due)+'</p>',tag(money(x.amount)))).join('')||empty('Добавь регулярные подписки.'))+'<div class="row">'+link('Открыть бюджет',href('budget'))+'</div>')+
  '</div>';
@@ -185,18 +185,33 @@ function recipePicker(){
 
 let kitchenDraft={text:'',name:'',rows:[]}, kitchenSaved=false;
 const kitchenManual='__manual__';
+let proteinForm=false;
+const savedProtein=()=>state.foods.find(x=>x.id===state.settings.proteinId)||state.foods.find(x=>/протеин|whey|protein/iu.test(x.name));
+const creatineItem=()=>state.vitamins.find(x=>/^креатин(?:$|[\s(])/iu.test(x.name.trim()));
+function supplementQuick(){
+ const c=creatineItem();
+ return '<div class="row">'+(c?'':button('Отметить креатин','creatineTake','','soft'))+button('Записать протеин','proteinOpen','','soft')+'</div>';
+}
+function yogaRow(d){
+ return entry('<b>Йога</b><div class="neat-small">Ежедневно, отдельно от силовых</div>',date>today()?tag('В плане'):button(d.yogaDone?'✓ Йога сделана':'Отметить йогу','yogaMark','',d.yogaDone?'done':'soft'));
+}
+function openProteinForm(){
+ const panel=$('#manual-food');if(!panel)return;
+ panel.scrollIntoView({block:'start'});panel.querySelector('[name="grams"]')?.focus({preventScroll:true});
+}
 function rememberProduct(name,macros,grams){
  const key=Kitchen.norm(name.trim());
  const old=state.foods.find(x=>Kitchen.norm(x.name.trim())===key);
- if(old)Object.assign(old,{name,macros:[...macros],lastGrams:grams});
- else state.foods.unshift({id:uid(),name,macros:[...macros],lastGrams:grams});
+ if(old){Object.assign(old,{name,macros:[...macros],lastGrams:grams});return old;}
+ const item={id:uid(),name,macros:[...macros],lastGrams:grams};state.foods.unshift(item);return item;
 }
 function manualPreview(fm){
  const box=$('#manual-portion');
  if(!box||!fm)return;
  const read=(name,max,min=0)=>{const s=String(fm.elements[name]?.value??'').trim(), n=num(s);return s&&Number.isFinite(n)&&n>=min&&n<=max?n:null};
- const g=read('grams',20000,.01), m=[0,1,2,3].map(i=>read('m'+i,i?100:1000));
- box.textContent=g!==null&&m.every(x=>x!==null)?f(g)+' г → '+macroText(portion(m,g)):'Введи вес и все четыре значения на 100 г.';
+ const g=read('grams',20000,.01), b=fm.elements.basis?read('basis',1000,.01):100;
+ const m=[0,1,2,3].map(i=>read('m'+i,b===null?0:(i?1:10)*b));
+ box.textContent=g!==null&&b!==null&&m.every(x=>x!==null)?f(g)+' г → '+macroText(portion(m.map(x=>x*100/b),g)):'Введи вес порции и все четыре значения с этикетки.';
 }
 function kitchenRead(x){
  const weight=String(x.grams).trim(), grams=num(weight), found=allFoods().find(v=>v.id===x.selected);
@@ -235,7 +250,7 @@ function kitchenHTML(){
  const rows=kitchenDraft.rows;
  return '<section class="kitchen section" id="kitchen" aria-labelledby="kitchen-title"><div class="kitchen-head"><div class="kitchen-mark" aria-hidden="true">🥣</div><h2 id="kitchen-title" tabindex="-1">Собери свою тарелку</h2></div>'+
  '<form class="kitchen-entry" data-form="kitchenParse"><label class="field">Блюдо и состав<textarea id="kitchen-text" name="kitchenText" rows="1" maxlength="320" required>'+esc(kitchenDraft.text)+'</textarea></label><button type="submit">Рассчитать</button></form>'+
- '<div class="kit-tools">'+button(dishPicker?'Скрыть блюда':'Выбрать блюдо','dishPicker','','soft')+button('Фарш','catalogMeat','','soft')+(rows.length?button('Добавить ингредиент','kitAdd','','ghost'):'')+'</div>'+recipePicker()+
+ '<div class="kit-tools">'+button(dishPicker?'Скрыть блюда':'Выбрать блюдо','dishPicker','','soft')+button('Фарш','catalogMeat','','soft')+button('Протеин','proteinOpen','','soft')+(rows.length?button('Добавить ингредиент','kitAdd','','ghost'):'')+'</div>'+recipePicker()+
  (kitchenSaved?'<div class="kit-success" role="status"><i aria-hidden="true">✓</i> Блюдо в дневнике</div>':'')+
  (rows.length?'<div class="kit-compose"><div class="between"><strong class="draft-title">'+esc(kitchenDraft.name)+'</strong><div class="kit-progress"><span id="kit-count"></span><div class="kit-segments" aria-hidden="true">'+rows.map(()=>'<i></i>').join('')+'</div></div></div>'+
  '<div class="ing-grid">'+rows.map(kitchenCard).join('')+'</div>'+
@@ -289,21 +304,24 @@ function kitchenAction(a,v,d){
 
 function showFood(){
  const d=day(), per=d.entries.filter(x=>x.meal===meal), source=editFood&&d.entries.find(x=>x.id===editFood);
- const nums=['Ккал','Белки, г','Жиры, г','Углеводы, г'].map((l,i)=>input(l,'m'+i,'inputmode="decimal" type="text" placeholder="0" value="'+esc(source?.macros[i]??'')+'" required')).join('');
+ const protein=proteinForm?savedProtein():null, ref=source||protein, prefilled=source?.grams??(Number.isFinite(protein?.lastGrams)&&protein.lastGrams>0?protein.lastGrams:'');
+ const nums=['Ккал','Белки, г','Жиры, г','Углеводы, г'].map((l,i)=>input(l,'m'+i,'inputmode="decimal" type="text" placeholder="0" value="'+esc(ref?.macros[i]??'')+'" required')).join('');
+ const basis=proteinForm?input('На сколько граммов указано КБЖУ на упаковке?','basis','inputmode="decimal" value="100" required'):'';
+ const preview=ref&&prefilled?esc(f(prefilled)+' г → '+macroText(portion(ref.macros,prefilled))):'Введи вес порции и значения с этикетки.';
  const earlier=Object.keys(state.days).filter(x=>x<date&&state.days[x].entries?.some(y=>y.meal===meal)).sort().at(-1);
  return dailyTargets()+'<div class="tabs kitchen-tabs">'+Object.entries(meals).map(([k,n])=>button(n,'meal',k,meal===k?'':'soft')).join('')+'</div>'+kitchenHTML()+catalogPanel()+
  '<section class="card section meal-log"><div class="between"><h2>'+meals[meal]+'</h2>'+button(d.meals[meal]?'✓ Приём отмечен':'Отметить приём','mealCheck','',d.meals[meal]?'done':'soft')+'</div><div class="muted meal-sum">'+macroText(total(per))+'</div>'+
  (removeFood?.date===date&&removeFood?.meal===meal?'<div class="undo-line"><span>Запись убрана</span>'+button('Отменить','foodUndo','','soft')+'</div>':'')+(diaryRows(per)||empty('Записей пока нет.'))+
  (earlier?'<div class="meal-repeat">'+button('Повторить за '+dateStr(earlier),'mealRepeat',earlier,'ghost')+'</div>':'')+'</section>'+
-  '<details class="card section" id="manual-food"'+(source?' open':'')+'><summary>'+(source?'Изменить продукт':'Добавить продукт вручную')+'</summary><p class="muted">КБЖУ с этикетки на 100 г.</p>'+
- form('food','<div class="fields">'+input('Название','name','value="'+esc(source?.name??'')+'" required maxlength="120" placeholder="Например, творог 5%"')+input('Вес порции, г','grams','inputmode="decimal" value="'+esc(source?.grams??'')+'" required placeholder="150"')+'</div><div class="fields four">'+nums+'</div><div id="manual-portion" class="manual-portion" role="status">'+(source?esc(f(source.grams)+' г → '+macroText(portion(source.macros,source.grams))):'Введи вес и все четыре значения на 100 г.')+'</div><label class="muted row"><input class="manual-check" type="checkbox" name="remember"> Сохранить в моих продуктах</label>',source?'Сохранить изменения':'Добавить продукт')+(source?button('Отмена','foodCancel','','ghost'):'')+'</details>';
+  '<details class="card section" id="manual-food"'+(source||proteinForm?' open':'')+'><summary>'+(proteinForm?'Записать протеин':source?'Изменить продукт':'Добавить продукт вручную')+'</summary><p class="muted">'+(proteinForm?'Внеси КБЖУ с упаковки. Если добавила молоко, запиши его отдельным продуктом.':'КБЖУ с этикетки на 100 г.')+'</p>'+
+ form('food','<div class="fields">'+input('Название','name','value="'+esc(ref?.name??(proteinForm?'Протеин':''))+'" required maxlength="120" placeholder="Например, творог 5%"')+input('Вес порции, г','grams','inputmode="decimal" value="'+esc(prefilled)+'" required placeholder="150"')+'</div>'+basis+'<div class="fields four">'+nums+'</div><div id="manual-portion" class="manual-portion" role="status">'+preview+'</div><label class="muted row"><input class="manual-check" type="checkbox" name="remember"'+(proteinForm?' checked':'')+'> Сохранить в моих продуктах</label>',source?'Сохранить изменения':'Добавить продукт')+(source||proteinForm?button('Отмена','foodCancel','','ghost'):'')+'</details>';
 }
 function showTraining(){
  const items=[...state.training].sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||''));
  const anchor=new Date(date+'T12:00:00'), wd=(anchor.getDay()+6)%7;anchor.setDate(anchor.getDate()-wd);
  const week=[0,2,4].map(i=>{const x=new Date(anchor);x.setDate(x.getDate()+i);const k=dateKey(x);return {k,name:weeklyName(k),done:!!state.days[k]?.weeklyDone}});
  const plan=card('Моя неделя','<div class="week">'+week.map((x,i)=>'<div class="week-tile '+(x.done?'complete':'')+'">'+tag(['Понедельник','Среда','Пятница'][i])+'<h3>'+esc(x.name)+'</h3><span class="muted">'+dateStr(x.k)+'</span>'+button(x.done?'✓ Сходила':'Сходила','weeklyMark',x.k,x.done?'done':'soft')+'</div>').join('')+'</div><p class="muted">Постоянный план без привязки ко времени. Дата сверху переключает неделю.</p>');
- return '<div class="section">'+plan+'</div><div class="grid">'+card('Добавить тренировку вне плана',form('training',input('Тренировка','name','placeholder="Например, ягодицы и ноги" maxlength="100" required')+'<div class="fields">'+fieldDate()+input('Время для календаря','time','type="time"')+'</div>','Добавить тренировку')+'<p class="muted">Файл .ics переносит разовую тренировку в календарь. Если указать время, сигнал будет за 30 минут; без времени это событие на весь день. Фоновых пушей из приложения нет.</p>')+
+ return '<div class="section">'+plan+'</div><div class="section">'+card('Йога на каждый день',yogaRow(day())+'<p class="muted">Без фиксированного времени. В дни зала отмечается отдельно и не заменяет силовую.</p>','yoga-card')+'</div><div class="grid">'+card('Добавить тренировку вне плана',form('training',input('Тренировка','name','placeholder="Например, ягодицы и ноги" maxlength="100" required')+'<div class="fields">'+fieldDate()+input('Время для календаря','time','type="time"')+'</div>','Добавить тренировку')+'<p class="muted">Файл .ics переносит разовую тренировку в календарь. Если указать время, сигнал будет за 30 минут; без времени это событие на весь день. Фоновых пушей из приложения нет.</p>')+
  card('План и отметки',(items.map(x=>entry('<b>'+esc(x.name)+'</b><p class="muted">'+dateStr(x.date)+' · '+esc(x.time||'Без времени')+'</p>',button(x.done?'✓ Сходила':'Сходила','trainingDone',x.id,x.done?'done':'soft')+button('В календарь','trainingCal',x.id,'ghost')+button('Убрать','trainingDelete',x.id,'ghost danger'))).join('')||empty('Тренировок пока нет.')))+'</div>';
 }
 function showBudget(){
@@ -363,20 +381,20 @@ function assignStudy(s,start=today()){
 }
 const taskAt=id=>state.subjects.flatMap(x=>x.tasks).find(x=>x.id===id);
 const taskCal=x=>({uid:x.id,date:x.due,time:'18:00',title:x.subject?x.subject+' — '+x.name:x.name,alert:'-P1D'});
-window.addEventListener('hashchange',()=>{editFood=null;editingPlan='';render();window.scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{editFood=null;editingPlan='';if(tab()!=='food')proteinForm=false;render();if(tab()==='food'&&proteinForm)openProteinForm();else window.scrollTo(0,0)});
 document.addEventListener('submit',e=>{
  const action=e.target.dataset.form;if(!action)return;e.preventDefault();
  const fd=new FormData(e.target), d=day();
  try{
   if(action==='kitchenParse'){const value=String(fd.get('kitchenText')||'').trim();if(value)parseKitchen(value.slice(0,320));return;}
   if(action==='food'){
-   const name=txt(fd,'name'), grams=safeNum(fd,'grams',20000,.01), macros=[0,1,2,3].map((x)=>safeNum(fd,'m'+x,x===0?1000:100));
+   const name=txt(fd,'name'), grams=safeNum(fd,'grams',20000,.01), basis=proteinForm?safeNum(fd,'basis',1000,.01):100, macros=[0,1,2,3].map((x)=>safeNum(fd,'m'+x,(x===0?10:1)*basis)*100/basis);
    const original=d.entries.find(x=>x.id===editFood);
    const unchanged=original?.name===name&&original.macros.every((x,i)=>x===macros[i]);
    const source=unchanged?original.source:'Ручной ввод / этикетка';
    const item={...(original||{}),id:editFood||uid(),name,grams,macros,meal,source,catalogId:unchanged?original.catalogId:undefined};
    d.entries=editFood?d.entries.map(x=>x.id===editFood?item:x):[...d.entries,item];
-   if(fd.has('remember'))rememberProduct(name,macros,grams);editFood=null;
+   if(fd.has('remember')){const product=rememberProduct(name,macros,grams);if(proteinForm)state.settings.proteinId=product.id;}editFood=null;proteinForm=false;
   } else if(action==='targets'){state.settings.macroTargets=[0,1,2,3].map(i=>safeNum(fd,'t'+i,i===0?10000:1000,1));
   } else if(action==='bulk'){
    const lines=String(fd.get('lines')).split('\n').map(s=>s.trim()).filter(Boolean);if(lines.length>30)throw Error('До 30 строк за раз.');
@@ -412,6 +430,9 @@ document.addEventListener('click',e=>{
  if(a==='calMonth'){const m=new Date(monthDate+'-01T12:00:00');m.setMonth(m.getMonth()+Number(v));monthDate=dateKey(m).slice(0,7);render();return;}
  if(a==='calDate'&&goodDate(v)){setDay(v);$('#cal-details')?.focus({preventScroll:true});return;}
  if(a==='backToday'){setDay(today());return;}
+ if(a==='proteinOpen'){proteinForm=true;editFood=null;if(tab()!=='food'){meal='snack';location.hash='food';}else{render();openProteinForm();}return;}
+ if(a==='creatineTake'){if(date>today())return;let c=creatineItem();if(!c){c={id:uid(),name:'Креатин',note:''};state.vitamins.push(c);}if(!d.taken.includes(c.id))d.taken.push(c.id);save('Креатин отмечен.');return;}
+ if(a==='yogaMark'){if(date>today())return;d.yogaDone=!d.yogaDone;save(d.yogaDone?'Йога отмечена.':'Отметка йоги снята.');return;}
  if(a==='catalogMeat'){catGroup='Фарш';catQuery='';render();const pane=$('.food-catalog');pane.scrollIntoView({block:'start'});pane.querySelector('summary')?.focus({preventScroll:true});return;}
  if(a==='catalogUse'){const x=allFoods().find(y=>y.id===v);if(!x||kitchenDraft.rows.length>=24)return;kitchenDraft.rows.push(draftRow({name:x.name,icon:'✦',ids:[x.id],selected:x.id,grams:Number.isFinite(x.lastGrams)&&x.lastGrams>0?String(x.lastGrams):''}));if(kitchenDraft.rows.length===1)kitchenDraft.name=x.name;kitchenSaved=false;replaceKitchen();$('#kitchen')?.scrollIntoView({block:'start'});$('[data-ing="'+(kitchenDraft.rows.length-1)+'"] [data-kit="grams"]')?.focus({preventScroll:true});return;}
  if(a.startsWith('kit')){kitchenAction(a,v,d);return;}
@@ -433,8 +454,8 @@ document.addEventListener('click',e=>{
  if(a==='gardenJump'){const target=$(v==='water-jump'?'.jump-water':'.jump-focus');target?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});target?.querySelector('input,button')?.focus({preventScroll:true});return;}
  if(a==='subEdit'){editSub=v;render();$('[data-form="subscription"]')?.scrollIntoView({block:'center',behavior:'smooth'});return}
  if(a==='subCancel'){editSub=null;render();return}
- if(a==='foodEdit'){editFood=v;render();$('#manual-food')?.scrollIntoView({block:'center',behavior:'smooth'});return}
- if(a==='foodCancel'){editFood=null;render();return}
+ if(a==='foodEdit'){proteinForm=false;editFood=v;render();$('#manual-food')?.scrollIntoView({block:'center',behavior:'smooth'});return}
+ if(a==='foodCancel'){proteinForm=false;editFood=null;render();return}
  if(a==='dishPicker'){dishPicker=!dishPicker;renameDish='';replaceKitchen();if(dishPicker)$('#dish-query')?.focus({preventScroll:true});else $('[data-action="dishPicker"]')?.focus({preventScroll:true});return;}
  if(a==='dishOpenLog'){openedDish=openedDish===v?'':v;render();return;}
  if(a==='dishRenameOpen'){renameDish=renameDish===v?'':v;$('#recipe-list').innerHTML=recipeList();$('[data-form="dishRename"] input[name="name"]')?.focus();return;}
@@ -518,7 +539,7 @@ document.addEventListener('change',async e=>{
 const longDate=k=>new Date(k+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
 const clockText=()=>new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',hour12:false});
 const offsetDay=(k,i)=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+i);return dateKey(d)};
-function setDay(k){date=k;followToday=k===today();monthDate=k.slice(0,7);editFood=null;editingPlan='';kitchenSaved=false;dishPicker=false;render();}
+function setDay(k){date=k;followToday=k===today();monthDate=k.slice(0,7);proteinForm=false;editFood=null;editingPlan='';kitchenSaved=false;dishPicker=false;render();}
 let clockTimer;
 function scheduleClock(){
  clearTimeout(clockTimer);
@@ -574,7 +595,7 @@ function calendarDay(k){
  const studies=state.subjects.flatMap(s=>s.tasks.filter(x=>x.due===k||x.doneAt===k||x.sentAt===k).map(x=>({name:s.name+': '+x.name,state:x.sentAt===k?'Сдала':x.doneAt===k?'Сделала':'Дедлайн'}))).concat(state.subjects.filter(s=>s.exam===k).map(s=>({name:s.name,state:s.examType||'Экзамен'})));
  const charges=state.subscriptions.filter(x=>Number.isInteger(x.day)&&monthCharge(x.day,Number(k.slice(0,4)),Number(k.slice(5,7))-1)===k);
  const vitamins=state.vitamins.filter(x=>d.taken.includes(x.id));
- const activity=!!(d.entries.length||d.water||d.taken.length||Object.values(d.meals).some(Boolean)||d.weeklyDone||t.length||plans.length||steps.length||studies.length||charges.length);
+ const activity=!!(d.entries.length||d.water||d.taken.length||Object.values(d.meals).some(Boolean)||d.weeklyDone||d.yogaDone||t.length||plans.length||steps.length||studies.length||charges.length);
  return {d,t,plans,steps,studies,charges,vitamins,activity};
 }
 function showCalendar(){
@@ -595,7 +616,7 @@ function showCalendar(){
  '<section id="cal-details" tabindex="-1" class="section"><div class="between"><h2>'+esc(longDate(date))+'</h2>'+link('Открыть день',href('today'))+'</div><div class="grid">'+
  card('Питание и вода',(nutrition||empty('Еду не записывала.'))+'<div class="cal-meal"><b>Вода</b> · '+f(d.water,0)+' мл</div>'+(a.vitamins.length?'<div class="neat-small">Отмечены: '+a.vitamins.map(x=>esc(x.name)).join(', ')+'</div>':''))+
  card('Дела и цели',list([...a.plans,...a.steps.map(name=>({name,done:true}))],x=>entry('<b>'+esc(x.name)+'</b>',tag(x.done?'Готово':'В плане',x.done)),'На эту дату дел нет.'))+
- card('Тренировки',list(ex,x=>entry('<b>'+esc(x.name)+'</b>',tag(x.done?'Сходила':'В плане',x.done)),'На эту дату тренировок нет.'))+
+ card('Силовые и йога',list(ex,x=>entry('<b>'+esc(x.name)+'</b>',tag(x.done?'Сходила':'В плане',x.done)),'На эту дату силовых нет.')+entry('<b>Йога</b>',tag(d.yogaDone?'Сделана':'Без отметки',!!d.yogaDone)))+
  card('Учёба',list(a.studies,x=>entry('<b>'+esc(x.name)+'</b>',tag(x.state,x.state!=='Дедлайн')),'Нет отметок или дедлайнов.'))+
  (a.charges.length?card('Плановые списания',a.charges.map(x=>entry('<b>'+esc(x.name)+'</b>',tag(money(x.amount)))).join('')):'')+
  '</div></section>';

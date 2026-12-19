@@ -17,7 +17,7 @@ function gardenStats(state,through){
  const active=(k,x)=>{if(typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&x<=through)marks[k].add(x)};
  for(const [date,d] of Object.entries(state.days||{})){
   if((d.entries||[]).length||d.water>0)active('care',date);
-  if(d.weeklyDone)active('movement',date);
+  if(d.weeklyDone||d.yogaDone)active('movement',date);
   if(d.focus?.done||d.plan?.some(x=>x.done))active('focus',date);
  }
  for(const t of state.training||[])if(t.done)active('movement',t.date);
